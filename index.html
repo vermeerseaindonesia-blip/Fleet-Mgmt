@@ -96,7 +96,7 @@ tr.det td{background:var(--yt);padding:4px 10px 16px}
 .lvh label{width:150px}
 .tot{font-size:15px;text-align:right}.tot b{font-size:18px}
 .act{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px;background:var(--soft)}
-.acth{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}.acth>input{flex:1 1 200px;width:auto}.act .parts{margin-top:8px}.fold{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:0;color:var(--ink);cursor:pointer;text-align:left;min-height:44px;flex-wrap:wrap}.fold .tg{width:24px;min-width:0}.fold+datalist+.msg:empty{display:none}.tg{font-size:20px;min-width:40px;color:var(--ink)}.cnt{white-space:nowrap}.acth input{font-weight:600}.acth span{white-space:nowrap;font-weight:600}
+.acth{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}.acth>input{flex:1 1 200px;width:auto}.act .parts{margin-top:8px}.rh{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap}.addf{border:2px solid var(--y);border-radius:12px;padding:16px;margin:14px 0;background:var(--card)}.fold{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:0;color:var(--ink);cursor:pointer;text-align:left;min-height:44px;flex-wrap:wrap}.fold .tg{width:24px;min-width:0}.fold+datalist+.msg:empty{display:none}.tg{font-size:20px;min-width:40px;color:var(--ink)}.cnt{white-space:nowrap}.acth input{font-weight:600}.acth span{white-space:nowrap;font-weight:600}
 .parts td{padding:4px}.parts input{min-height:40px}.parts th{padding:4px}
 .parts td.r{padding-top:12px}
 .empty{text-align:center;padding:48px 16px}
@@ -332,7 +332,7 @@ function draftEd(key,u,plan){
   <div class="form" style="margin-top:8px"><label class="wide">Catatan<textarea id="f-${P}note" data-bind="${P}note" rows="2" placeholder="mis. temuan saat Service, kondisi oli, mekanik yang mengerjakan">${esc(d.note)}</textarea></label>
   <label class="wide">Backlog<textarea id="f-${P}backlog" data-bind="${P}backlog" rows="2" placeholder="Pekerjaan / temuan yang harus ditindaklanjuti, mis. seal bocor, order part">${esc(d.backlog)}</textarea></label>
   ${edit?`<label class="chk wide"><input type="checkbox" id="f-${P}blDone" data-bind="${P}blDone" data-t="b" ${d.blDone?'checked':''}> Backlog selesai ditindaklanjuti</label>`:''}
-  <div class="wide" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">${edit?'Simpan perubahan':'Catat Service'}</button>${edit?'<button type="button" class="btn g" data-act="canceledit">Batal</button>':'<button type="button" class="btn g" data-act="dclear">Kosongkan form</button>'}</div></div>`;
+  <div class="wide" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">${edit?'Simpan perubahan':'Catat Service'}</button>${edit?'<button type="button" class="btn g" data-act="canceledit">Batal</button>':'<button type="button" class="btn g" data-act="dclear">Batal</button>'}</div></div>`;
 }
 function pmRow(u,e,B,plan){
   if(S.editPm===e.id&&S.edraft)return`<tr class="det"><td colspan="5"><form data-form="edraft" data-id="${esc(u.id)}" style="padding:8px 0">${draftEd('edraft',u,plan)}</form></td></tr>`;
@@ -348,9 +348,8 @@ function unitDetail(u){
   <div><small class="mute">Service berikutnya</small><div class="n">${n?esc(n.name)+' @ '+num(n.h):'—'}</div>${n?`<small class="mute">${fd(n.date)}</small> ${pill(n)}`:''}</div>
   <div><small class="mute">Budget Service berikutnya</small><div class="n">${n?rp(n.cost):'—'}</div></div></div></div>
   <form class="card" style="max-width:720px" data-form="hm" data-id="${id}"><h3>Input hourmeter</h3><div class="form" style="margin-top:12px"><label>Tanggal<input type="date" name="date" value="${iso(today())}" required></label><label>Hourmeter (jam)<input type="number" name="hm" step="0.1" min="0" inputmode="decimal" placeholder="${st.last?num(st.hm):'mis. 4.120'}" required></label><button class="btn">Simpan HM</button></div><div class="msg ${m.hmE?'e':''}">${esc(m.hm||'')}</div></form>
-  <form class="card" data-form="draft" data-id="${id}"><button type="button" class="fold" data-act="tgsvc" aria-expanded="${!!S.svcOpen}"><span class="tg">${S.svcOpen?'▾':'▸'}</span><h3>Catat Service selesai</h3>${S.svcOpen?'':'<small class="mute">Klik untuk membuka form</small>'}</button>${pmList(plan,'pml-'+id)}${S.svcOpen?`<p class="note" style="margin-bottom:12px">Isi otomatis dari paket sesuai jenis Service — ubah qty, harga, atau tambah/hapus part sesuai yang benar-benar dikerjakan. Bisa juga untuk mencatat Service lama sejak awal alat dipakai.</p>${(getDraft(u,nx),draftEd('draft',u,plan))}`:''}<div class="msg ${m.pmE?'e':''}">${esc(m.pm||'')}</div></form>
   <div class="card"><h3>Jadwal Service berikutnya</h3>${plan?'':'<p class="msg e">Pilih paket Service di bagian “Data unit” di bawah.</p>'}${st.last?schedTable(nx,false):'<p class="mute">Masukkan hourmeter pertama untuk memprediksi jadwal.</p>'}</div>
-  <div class="card"><h3>Riwayat Service</h3>${(()=>{const n=(u.pmLog||[]).filter(e=>e.backlog&&!e.blDone).length;return n?`<p class="pill s">${n} backlog terbuka</p>`:''})()}<div class="scroll"><table class="stack"><thead><tr><th>Tanggal</th><th>Service</th><th class="r">HM</th><th>Catatan &amp; backlog</th><th></th></tr></thead><tbody>${[...(u.pmLog||[])].sort((a,b)=>(+b.hm||0)-(+a.hm||0)||(a.date<b.date?1:-1)).map(e=>pmRow(u,e,B,plan)).join('')||'<tr><td colspan="5" class="mute">Belum ada Service tercatat</td></tr>'}</tbody></table></div></div>
+  <div class="card"><div class="rh"><h3>Riwayat Service</h3><button type="button" class="btn sm ${S.svcOpen?'g':''}" data-act="tgsvc" aria-expanded="${!!S.svcOpen}">${S.svcOpen?'Tutup form':'+ Tambahkan'}</button></div>${pmList(plan,'pml-'+id)}${S.svcOpen?`<form class="addf" data-form="draft" data-id="${id}"><h4>Catat Service selesai</h4><p class="note" style="margin-bottom:12px">Isi otomatis dari paket sesuai jenis Service — ubah qty, harga, atau tambah/hapus part sesuai yang benar-benar dikerjakan. Bisa juga untuk mencatat Service lama sejak awal alat dipakai.</p>${(getDraft(u,nx),draftEd('draft',u,plan))}</form>`:''}<div class="msg ${m.pmE?'e':''}">${esc(m.pm||'')}</div>${(()=>{const n=(u.pmLog||[]).filter(e=>e.backlog&&!e.blDone).length;return n?`<p class="pill s">${n} backlog terbuka</p>`:''})()}<div class="scroll"><table class="stack"><thead><tr><th>Tanggal</th><th>Service</th><th class="r">HM</th><th>Catatan &amp; backlog</th><th></th></tr></thead><tbody>${[...(u.pmLog||[])].sort((a,b)=>(+b.hm||0)-(+a.hm||0)||(a.date<b.date?1:-1)).map(e=>pmRow(u,e,B,plan)).join('')||'<tr><td colspan="5" class="mute">Belum ada Service tercatat</td></tr>'}</tbody></table></div></div>
   <div class="card"><h3>Riwayat hourmeter</h3><div class="scroll"><table><thead><tr><th>Tanggal</th><th class="r">HM</th><th class="r">+Jam</th><th></th></tr></thead><tbody>${hl.map((e,i)=>{const p=hl[i+1];return`<tr><td>${fd(pd(e.date))}</td><td class="r">${num(e.hm)}</td><td class="r">${p?'+'+num(e.hm-p.hm):'—'}</td><td class="r"><button class="btn x" data-act="delhm" data-id="${esc(e.id)}" aria-label="Hapus">Hapus</button></td></tr>`}).join('')||'<tr><td colspan="4" class="mute">Belum ada data</td></tr>'}</tbody></table></div></div>
   <details class="card" ${plan?'':'open'}><summary>Data unit</summary><div class="form" style="margin-top:12px">
   <label>Model<input id="f-${B}model" data-bind="${B}model" value="${esc(u.model)}"></label>
@@ -425,7 +424,7 @@ main.addEventListener('submit',e=>{
       if(key==='edraft'){const e2=(u.pmLog||[]).find(x=>x.id===d.editId);if(e2){Object.assign(e2,rec,{blDone:!!d.blDone});delete e2.slot;persist('units',u.id)}S.editPm=null;S.edraft=null;S.msg={pm:`Riwayat ${name} diperbarui.`}}
       else{(u.pmLog||(u.pmLog=[])).push({id:uid(),...rec,blDone:false});
         if(!(u.hmLog||[]).some(x=>x.date===date2)&&!unitStat(u).log.find(x=>(x.date<date2&&+x.hm>hm2)||(x.date>date2&&+x.hm<hm2)))(u.hmLog||(u.hmLog=[])).push({id:uid(),date:date2,hm:hm2});
-        persist('units',u.id);S.draft=null;S.msg={pm:`${name} @ ${num(hm2)} jam dicatat selesai — biaya ${rp(rec.cost)}.`}}
+        persist('units',u.id);S.draft=null;S.svcOpen=false;S.msg={pm:`${name} @ ${num(hm2)} jam dicatat selesai — biaya ${rp(rec.cost)}.`}}
     }
   }
   render();
@@ -438,7 +437,7 @@ const A={
   tog:b=>{const k=b.dataset.k;S.open.has(k)?S.open.delete(k):S.open.add(k)},
   sample:()=>{const d=sampleData();for(const k of ['plans','units'])for(const [id,o] of Object.entries(d[k])){if(!S[k][id]){S[k][id]=o;persist(k,id)}}},
   newunit:()=>{const u={id:uid(),code:'UNIT-'+(units().length+1),type:'Excavator',model:'',sn:'',planId:plans()[0]?.id||'',rate:0,hmLog:[],pmLog:[]};S.units[u.id]=u;S.unit=u.id;S.view='unit';persist('units',u.id)},
-  selunit:b=>{S.unit=b.dataset.id;S.msg={};S.editPm=null;S.edraft=null},
+  selunit:b=>{S.unit=b.dataset.id;S.svcOpen=false;S.draft=null;S.msg={};S.editPm=null;S.edraft=null},
   delunit:b=>{if(!arm(b))return 0;delete S.units[S.unit];persist('units',S.unit);S.unit=null},
   delhm:b=>{if(!arm(b))return 0;const u=S.units[S.unit];u.hmLog=u.hmLog.filter(x=>x.id!==b.dataset.id);persist('units',u.id)},
   editpm:b=>{const u=S.units[S.unit],e=(u.pmLog||[]).find(x=>x.id===b.dataset.id);if(!e)return;S.editPm=e.id;S.edraft={unit:u.id,editId:e.id,name:svc(e.name),date:e.date,hm:e.hm,note:e.note||'',backlog:e.backlog||'',blDone:!!e.blDone,activities:e.activities?structuredClone(e.activities):fromPlan(S.plans[u.planId],svc(e.name))}},
@@ -448,7 +447,7 @@ const A={
   expall:b=>{const acts=b.dataset.d?(S[b.dataset.d].activities||[]):(findL(curPlan(),b.dataset.l)?.activities||[]);acts.forEach(a=>S.exp.add(a.id))},
   colall:b=>{const acts=b.dataset.l?(findL(curPlan(),b.dataset.l)?.activities||[]):null;if(acts)acts.forEach(a=>S.exp.delete(a.id));else S.exp.clear()},
   dreset:b=>{const d=S[b.dataset.d],u=S.units[d.unit];d.activities=fromPlan(S.plans[u.planId],normPm(d.name))},
-  dclear:()=>{S.draft=null;S.msg={}},
+  dclear:()=>{S.draft=null;S.svcOpen=false;S.msg={}},
   daddact:b=>{const nid=uid();S.exp.add(nid);(S[b.dataset.d].activities||(S[b.dataset.d].activities=[])).push({id:nid,name:'',parts:[{id:uid(),pn:'',name:'',qty:1,unit:'pcs',price:0}]})},
   ddelact:b=>{if(!arm(b))return 0;const d=S[b.dataset.d];d.activities=d.activities.filter(a=>a.id!==b.dataset.a)},
   daddpart:b=>{const a=S[b.dataset.d].activities.find(x=>x.id===b.dataset.a);a.parts.push({id:uid(),pn:'',name:'',qty:1,unit:'pcs',price:0})},
