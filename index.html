@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jadwal PM Alat Berat</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* VOICE: workshop control board — direct, numeric, no ornament.
+   IDEA: the PM sticker / service board in a heavy-equipment workshop.
+   PICTURE: the working schedule itself; hazard stripe under a dark header.
+   COLOUR and TYPE: equipment yellow on charcoal, concrete grey ground; Barlow Condensed + Barlow.
+   LAYOUT: dark header with KPIs, tabs, then the schedule table / editors. */
+:root{color-scheme:light dark;--bg:light-dark(#eceef1,#111317);--card:light-dark(#fff,#1b1e24);--ink:light-dark(#16181c,#e8eaed);--mute:light-dark(#5b616b,#9ba2ac);--line:light-dark(#d8dce1,#2d3139);--soft:light-dark(#f5f6f8,#23272e);--y:#f5b400;--yt:light-dark(#fff4d1,#3a2f0e);--red:light-dark(#c2352a,#ff7466);--redt:light-dark(#fde7e4,#3d1c19);--amb:light-dark(#8a5d00,#f5c24a);--ok:light-dark(#2b7343,#74d095);--okt:light-dark(#e3f3e8,#173022)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,h4,.n,.pm{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header{background:#1b1e23;color:#f2f3f5}
+header .band{padding-bottom:18px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px 24px;align-items:flex-end}
+h1{font-size:clamp(32px,4.4vw,48px);text-wrap:balance}
+.sub{color:#b5bac2;margin:6px 0 0}
+#st{font-size:14px;color:#b5bac2}#st.err{color:#ff8a7d}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:#33373f;margin-top:22px;border-radius:10px;overflow:hidden}
+.kpi div{background:#22262c;padding:14px 16px}
+.kpi .n{font-size:clamp(26px,3.4vw,38px);color:#fff;white-space:nowrap}
+.kpi .n.y{color:var(--y)}.kpi .n.r{color:#ff8a7d}
+.kpi small{display:block;color:#b5bac2;font-size:14px}
+.stripe{height:10px;background:repeating-linear-gradient(-45deg,var(--y) 0 14px,#1b1e23 14px 28px)}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-top:18px}
+nav button{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 18px;border-radius:8px 8px 0 0;border:0;background:#2a2e35;color:#d6d9de;cursor:pointer}
+nav button.on{background:var(--y);color:#1b1e23}
+main .band{padding-top:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:16px}
+.row2{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:12px}
+h2{font-size:32px}h3{font-size:24px}h4{font-size:20px}
+.mute{color:var(--mute)}small{font-size:14px}
+.seg{display:flex;flex-wrap:wrap;gap:4px;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:4px}
+.seg button{border:0;background:none;color:var(--ink);font:500 15px Barlow,sans-serif;min-height:38px;padding:0 12px;border-radius:7px;cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--card)}
+.btn{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid transparent;background:var(--y);color:#1b1e23;cursor:pointer;white-space:nowrap}
+.btn.g{background:transparent;border-color:var(--line);color:var(--ink)}
+.btn.sm{min-height:38px;padding:0 12px;font-size:15px}
+.btn.x{background:transparent;color:var(--mute);border-color:transparent;min-height:38px;padding:0 10px}
+.btn.x[data-arm]{color:#fff;background:var(--red)}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+input,select{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:100%}
+input[type=checkbox]{width:22px;height:22px;min-height:22px;flex:none;margin:0;accent-color:var(--y)}
+label{display:block;font-size:14px;color:var(--mute);font-weight:500}
+label>input,label>select{margin-top:4px;color:var(--ink)}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:15px;color:var(--ink);margin-top:12px}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end}
+.msg{font-size:14px;margin-top:8px;min-height:1em}.msg.e{color:var(--red)}
+table{width:100%;border-collapse:collapse}
+th{font-size:14px;color:var(--mute);font-weight:500;text-align:left;padding:8px 10px;border-bottom:1px solid var(--line)}
+td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
+.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td small{display:block;color:var(--mute)}
+tr.rw{cursor:pointer}tr.rw:hover td{background:var(--soft)}tr.rw.on td{background:var(--yt);border-bottom-color:transparent}
+tr.det td{background:var(--yt);padding:4px 10px 16px}
+.pm{display:inline-block;background:#1b1e23;color:var(--y);padding:3px 8px;border-radius:6px;font-size:18px;letter-spacing:.02em;white-space:nowrap}
+.pill{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap;margin-top:4px}
+.pill.l{background:var(--redt);color:var(--red)}.pill.s{background:var(--yt);color:var(--amb)}.pill.o{background:var(--okt);color:var(--ok)}
+.bd{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+.lv{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.lv h4{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}.lv h4 span{font-family:Barlow;font-size:15px;font-weight:600}
+.acn{display:flex;justify-content:space-between;gap:8px;font-weight:600;margin-top:8px}.acn span{white-space:nowrap}
+.bd ul{list-style:none;margin:2px 0 0;padding:0;font-size:14px}
+.bd li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;padding:4px 0;border-top:1px dashed var(--line)}
+.bd li .q{grid-column:1;color:var(--mute)}.bd li b{grid-column:2;grid-row:1/3;align-self:center;font-weight:600;white-space:nowrap}
+.pn{color:var(--mute);font-size:13px}
+.bars{display:grid;gap:8px}
+.bar{display:grid;grid-template-columns:90px minmax(0,1fr) 130px;gap:10px;align-items:center;font-size:15px}
+.bar i{display:block;height:22px;background:var(--y);border-radius:4px;min-width:3px}
+.bar b{text-align:right;white-space:nowrap;font-weight:600}
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px}
+.split{display:grid;grid-template-columns:270px minmax(0,1fr);gap:16px;align-items:start}
+.side{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:6px}
+.sideh{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 8px}
+.item{text-align:left;border:1px solid transparent;background:none;color:var(--ink);border-radius:8px;padding:10px;cursor:pointer;font:inherit}
+.item:hover{background:var(--soft)}.item.on{background:var(--yt);border-color:var(--y)}
+.item b{font-family:"Barlow Condensed";font-size:20px;display:block}.item small{display:block;color:var(--mute)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:14px}
+.stats div{background:var(--soft);border-radius:10px;padding:12px}
+.stats .n{font-size:26px}
+.g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.g2>.card{margin-bottom:0}.g2{margin-bottom:16px}
+.lvh{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:10px}
+.lvh label{width:150px}
+.tot{font-size:15px;text-align:right}.tot b{font-size:18px}
+.act{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px;background:var(--soft)}
+.acth{display:flex;gap:10px;align-items:center;margin-bottom:8px}.acth input{font-weight:600}.acth span{white-space:nowrap;font-weight:600}
+.parts td{padding:4px}.parts input{min-height:40px}.parts th{padding:4px}
+.parts td.r{padding-top:12px}
+.empty{text-align:center;padding:48px 16px}
+.empty p{max-width:52ch;margin:8px auto 18px}
+.note{font-size:14px;color:var(--mute);margin:6px 0 0}
+details>summary{cursor:pointer;font-family:"Barlow Condensed";font-weight:700;font-size:22px;min-height:32px}
+pre,.scroll{overflow-x:auto}
+@media(max-width:860px){.split,.cols{grid-template-columns:minmax(0,1fr)}.kpi{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.kpi .n{font-size:24px}nav{gap:4px}nav button{flex:1 1 0;padding:0 8px;font-size:15px;line-height:1.15}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.stack tr.det td{padding-inline-start:0}.stack tr.det td::before{display:none}.bar{grid-template-columns:70px minmax(0,1fr) 110px;font-size:14px}.parts tr{background:var(--card);border-radius:8px;padding:8px;margin-bottom:8px;border:1px solid var(--line)}}
+@media(prefers-reduced-motion:no-preference){tr.det td .bd{animation:in .18s ease-out}@keyframes in{from{opacity:0;transform:translateY(-4px)}}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+<div class="band"><div class="wrap">
+<div class="top"><div><h1>Jadwal Preventive Maintenance</h1><p class="sub">Interval berbasis hourmeter · prediksi tanggal &amp; budget PM berikutnya</p></div><div id="st">Memuat…</div></div>
+<div class="kpi" id="kpi"></div>
+<nav id="nav"><button data-act="tab" data-v="jadwal">Jadwal &amp; Budget</button><button data-act="tab" data-v="unit">Unit &amp; Hourmeter</button><button data-act="tab" data-v="paket">Paket PM &amp; Part</button></nav>
+</div></div>
+<div class="stripe"></div>
+</header>
+<main><div class="band"><div class="wrap" id="main"><p class="empty">Memuat data…</p></div></div></main>
+
+<script>
+/*SAMPLE*/
+function sampleData(){
+  let n=0;const id=p=>p+(++n).toString(36);
+  const P=(pn,name,qty,unit,price)=>({id:id('x'),pn,name,qty,unit,price});
+  const A=(name,...parts)=>({id:id('a'),name,parts});
+  const L=(interval,...activities)=>({id:id('l'),interval,activities});
+  const ex={id:'excavator-20t',name:'Excavator kelas 20 ton',cumulative:true,levels:[
+    L(250,A('Ganti oli engine',P('LUB-EO1540','Oli engine SAE 15W-40',24,'liter',55000),P('FLT-EO-01','Filter oli engine',1,'pcs',285000)),
+          A('Ganti filter bahan bakar',P('FLT-FS-01','Filter solar utama',1,'pcs',320000),P('FLT-FS-02','Pre-filter / water separator',1,'pcs',210000)),
+          A('Greasing seluruh titik pelumasan',P('LUB-GR-EP2','Grease EP2',2,'kg',95000))),
+    L(500,A('Ganti filter udara luar',P('FLT-AO-01','Filter udara outer',1,'pcs',650000)),
+          A('Ganti filter AC kabin',P('FLT-AC-01','Filter udara kabin',1,'pcs',180000)),
+          A('Ganti filter pilot hidrolik',P('FLT-HP-01','Filter pilot',1,'pcs',240000))),
+    L(1000,A('Ganti oli swing machinery',P('LUB-GO90','Oli gear SAE 90',6,'liter',75000)),
+           A('Ganti oli final drive (kiri & kanan)',P('LUB-GO90','Oli gear SAE 90',11,'liter',75000)),
+           A('Ganti filter return hidrolik',P('FLT-HR-01','Filter return hidrolik',1,'pcs',890000)),
+           A('Ganti filter udara dalam',P('FLT-AI-01','Filter udara inner',1,'pcs',420000))),
+    L(2000,A('Ganti oli hidrolik',P('LUB-HO10','Oli hidrolik SAE 10W',130,'liter',48000),P('FLT-HS-01','Strainer tangki hidrolik',1,'pcs',560000)),
+           A('Ganti coolant',P('CLT-LLC','Coolant long life',20,'liter',62000)),
+           A('Ganti oli damper',P('LUB-EO30','Oli SAE 30',1,'liter',90000)))]};
+  const dz={id:'bulldozer-20t',name:'Bulldozer kelas 20 ton',cumulative:true,levels:[
+    L(250,A('Ganti oli engine',P('LUB-EO1540','Oli engine SAE 15W-40',37,'liter',55000),P('FLT-EO-02','Filter oli engine',2,'pcs',285000)),
+          A('Ganti filter bahan bakar',P('FLT-FS-03','Filter solar',1,'pcs',340000)),
+          A('Greasing & inspeksi undercarriage',P('LUB-GR-EP2','Grease EP2',3,'kg',95000))),
+    L(500,A('Ganti filter udara luar',P('FLT-AO-02','Filter udara outer',1,'pcs',720000)),
+          A('Ganti filter transmisi',P('FLT-TM-01','Filter transmisi',1,'pcs',480000))),
+    L(1000,A('Ganti oli power train',P('LUB-PT30','Oli power train SAE 30',90,'liter',60000),P('FLT-PT-01','Filter power train',1,'pcs',520000)),
+           A('Ganti filter hidrolik',P('FLT-HY-02','Filter hidrolik',1,'pcs',750000))),
+    L(2000,A('Ganti oli final drive',P('LUB-GO90','Oli gear SAE 90',48,'liter',75000)),
+           A('Ganti oli hidrolik',P('LUB-HO10','Oli hidrolik SAE 10W',130,'liter',48000)),
+           A('Ganti coolant',P('CLT-LLC','Coolant long life',60,'liter',62000)))]};
+  const U=(uid,code,type,model,planId,hm,pm)=>({id:uid,code,type,model,planId,rate:0,hmLog:hm.map(([date,v])=>({id:id('h'),date,hm:v})),pmLog:pm.map(([date,v,slot,name])=>({id:id('p'),date,hm:v,slot,name}))});
+  return {plans:{[ex.id]:ex,[dz.id]:dz},units:{
+    'ex-01':U('ex-01','EX-01','Excavator','PC200 class','excavator-20t',[['2026-10-01',3605],['2026-10-31',3842],['2026-11-28',4061]],[['2026-11-20',3998,4000,'PM2000']]),
+    'ex-02':U('ex-02','EX-02','Excavator','PC200 class','excavator-20t',[['2026-10-05',7120],['2026-11-02',7390],['2026-11-29',7655]],[['2026-11-15',7505,7500,'PM500']]),
+    'dz-01':U('dz-01','DZ-01','Bulldozer','D85 class','bulldozer-20t',[['2026-10-03',11230],['2026-11-01',11475],['2026-11-27',11690]],[['2026-10-05',11252,11250,'PM250']]),
+    'dz-02':U('dz-02','DZ-02','Bulldozer','D85 class','bulldozer-20t',[['2026-10-02',2890],['2026-11-28',3360]],[['2026-11-18',3248,3250,'PM250']])}};
+}
+/*END*/
+{
+const $=s=>document.querySelector(s), main=$('#main');
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const RP=new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0});
+const NU=new Intl.NumberFormat('id-ID',{maximumFractionDigits:1});
+const rp=n=>RP.format(n||0), num=n=>NU.format(n||0), DAY=864e5;
+const pd=s=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const fd=d=>d.toLocaleDateString('id-ID',{day:'numeric',month:'short',year:'numeric'});
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+
+const S={plans:{},units:{},view:'jadwal',unit:null,plan:null,hz:90,open:new Set(),mode:'loading',msg:{}};
+let db=null;const timers={},busy={},dirty=new Set();
+try{const h=location.hash.slice(1);if(['jadwal','unit','paket'].includes(h))S.view=h}catch(e){}
+
+/* ---------- penyimpanan ---------- */
+function status(t,err){const e=$('#st');e.textContent=t;e.className=err?'err':''}
+function persist(kind,id){
+  if(S.mode!=='db'){try{localStorage.setItem('pm-app-v1',JSON.stringify({plans:S.plans,units:S.units}));status('Mode lokal · tersimpan di browser ini')}catch(e){status('Tidak bisa menyimpan di browser ini',1)}return}
+  const k=kind+'/'+id;dirty.add(k);status('Menyimpan…');
+  clearTimeout(timers[k]);timers[k]=setTimeout(()=>{timers[k]=null;flush(k)},500);
+}
+async function flush(k){
+  if(busy[k]){busy[k]=2;return}busy[k]=1;
+  const [kind,id]=k.split('/');const obj=S[kind][id];
+  try{const ref=db.doc(k);if(obj)await ref.set(JSON.parse(JSON.stringify(obj)));else await ref.delete();status('Tersimpan · tersinkron')}
+  catch(e){status(e&&e.code==='invalid_argument'?'Akses Anda hanya baca — perubahan tidak tersimpan':'Gagal menyimpan: '+(e&&e.message||e),1)}
+  const again=busy[k]===2;busy[k]=0;if(again)flush(k);else if(!timers[k])dirty.delete(k);
+}
+let pendingRender=false;
+function requestRender(){const a=document.activeElement;if(a&&main.contains(a)&&/INPUT|SELECT/.test(a.tagName)){pendingRender=true;return}render()}
+main.addEventListener('focusout',()=>{if(pendingRender)setTimeout(()=>{const a=document.activeElement;if(!(a&&main.contains(a)&&/INPUT|SELECT/.test(a.tagName))){pendingRender=false;render()}},0)});
+
+async function boot(){
+  render();
+  let local=null;try{local=JSON.parse(localStorage.getItem('pm-app-v1')||'null')}catch(e){}
+  try{db=typeof claude!=='undefined'&&claude.use?await claude.use('db'):null}catch(e){db=null}
+  if(!db){S.mode='local';if(local){S.plans=local.plans||{};S.units=local.units||{}}status('Mode lokal · data disimpan di browser ini');render();return}
+  S.mode='db';let ok=0;
+  const t=setTimeout(()=>{if(ok<2)status('Data belum bisa dijangkau — mungkin sedang offline',1)},10000);
+  for(const kind of ['plans','units']){
+    let first=true;
+    db.collection(kind).onSnapshot(snap=>{
+      const m={};
+      for(const d of snap.docs){const k=kind+'/'+d.id;m[d.id]=dirty.has(k)?S[kind][d.id]:{...structuredClone(d.data()),id:d.id}}
+      for(const k of dirty){const [kk,id]=k.split('/');if(kk===kind&&S[kind][id]&&!m[id])m[id]=S[kind][id];if(kk===kind&&!S[kind][id])delete m[id]}
+      S[kind]=m;
+      if(first&&!snap.metadata.fromCache){first=false;if(++ok===2){clearTimeout(t);status('Tersinkron')}}
+      S.loaded=true;requestRender();
+    },e=>{clearTimeout(t);status('Gagal memuat data: '+(e&&e.message||''),1)});
+  }
+}
+
+/* ---------- perhitungan ---------- */
+const units=()=>Object.values(S.units).sort((a,b)=>String(a.code).localeCompare(String(b.code),'id',{numeric:true}));
+const plans=()=>Object.values(S.plans).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
+const sortLog=l=>[...(l||[])].filter(e=>e&&e.date).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.hm-b.hm);
+const actCost=a=>(a.parts||[]).reduce((s,p)=>s+(+p.qty||0)*(+p.price||0),0);
+const lvlCost=l=>(l.activities||[]).reduce((s,a)=>s+actCost(a),0);
+const costOf=ls=>ls.reduce((s,l)=>s+lvlCost(l),0);
+function baseOf(p){const iv=(p.levels||[]).map(l=>Math.round(+l.interval)).filter(x=>x>0);return iv.length?iv.reduce(gcd):0}
+function levelsAt(p,h){
+  const ls=(p.levels||[]).filter(l=>+l.interval>0&&h%Math.round(+l.interval)===0).sort((a,b)=>a.interval-b.interval);
+  if(!ls.length)return null;const top=ls[ls.length-1];
+  return{name:'PM'+top.interval,levels:p.cumulative!==false?ls:[top]};
+}
+function unitStat(u){
+  const log=sortLog(u.hmLog),last=log[log.length-1];
+  if(!last)return{log,last:null,hm:0,date:today(),rate:+u.rate||8,src:+u.rate?'manual':'asumsi'};
+  let rate=+u.rate||0,src='manual';
+  if(!rate&&log.length>1){
+    const ld=pd(last.date);let first=log.find(e=>(ld-pd(e.date))/DAY<=90);
+    if(first===last)first=log[log.length-2];
+    const days=(ld-pd(first.date))/DAY;
+    if(days>0&&last.hm>first.hm){rate=(last.hm-first.hm)/days;src='otomatis, '+log.length+' data HM'}
+  }
+  if(!rate){rate=8;src='asumsi, isi minimal 2 data HM'}
+  return{log,last,hm:+last.hm,date:pd(last.date),rate,src};
+}
+function schedule(u,{maxDays=null,count=null}={}){
+  const plan=S.plans[u.planId];if(!plan)return[];
+  const st=unitStat(u);if(!st.last)return[];
+  const b=baseOf(plan);if(!b)return[];
+  const pms=[...(u.pmLog||[])].sort((a,c)=>(a.slot||a.hm)-(c.slot||c.hm)),lp=pms[pms.length-1];
+  let k=lp?Math.round((+lp.slot||+lp.hm)/b)+1:Math.floor(st.hm/b)+1;
+  const out=[],t0=today();
+  for(let i=0;i<500;i++,k++){
+    const h=k*b,L=levelsAt(plan,h);if(!L)continue;
+    const date=new Date(+st.date+Math.round((h-st.hm)/st.rate)*DAY);
+    const it={key:u.id+':'+h,unit:u,h,name:L.name,levels:L.levels,cost:costOf(L.levels),date,remain:h-st.hm,late:h<=st.hm,missed:0};
+    if(it.late&&out.length&&out[out.length-1].late){it.missed=out[out.length-1].missed+1;out.pop()}
+    out.push(it);
+    if(count&&out.length>=count&&!it.late)break;
+    if(maxDays!=null&&(date-t0)/DAY>maxDays){out.pop();break}
+  }
+  return out;
+}
+const allItems=days=>units().flatMap(u=>schedule(u,{maxDays:days})).sort((a,b)=>a.date-b.date);
+function pill(it){
+  const d=Math.round((it.date-today())/DAY);
+  if(it.late)return`<span class="pill l">Terlambat ${num(-it.remain)} jam</span>`;
+  if(d<=14)return`<span class="pill s">${d<=0?'Hari ini':d+' hari lagi'}</span>`;
+  return`<span class="pill o">${d} hari lagi</span>`;
+}
+
+/* ---------- tampilan ---------- */
+function breakdown(ls){
+  return`<div class="bd">${ls.map(l=>`<div class="lv"><h4>PM${esc(l.interval)} <span>${rp(lvlCost(l))}</span></h4>${(l.activities||[]).map(a=>`<div class="acn">${esc(a.name)}<span>${rp(actCost(a))}</span></div><ul>${(a.parts||[]).map(p=>`<li><span>${p.pn?`<span class="pn">${esc(p.pn)}</span> `:''}${esc(p.name)}</span><span class="q">${num(p.qty)} ${esc(p.unit)} × ${rp(p.price)}</span><b>${rp((+p.qty||0)*(+p.price||0))}</b></li>`).join('')||'<li class="mute">Belum ada part</li>'}</ul>`).join('')||'<p class="mute">Belum ada aktivitas.</p>'}</div>`).join('')}</div>`;
+}
+function schedTable(items,showUnit){
+  if(!items.length)return'<p class="mute">Tidak ada PM pada periode ini.</p>';
+  return`<table class="stack"><thead><tr><th>Perkiraan tanggal</th>${showUnit?'<th>Unit</th>':''}<th>PM</th><th class="r">HM target</th><th class="r">Sisa jam</th><th class="r">Budget</th></tr></thead><tbody>${items.map(it=>{const on=S.open.has(it.key);return`<tr class="rw ${on?'on':''}" data-act="tog" data-k="${esc(it.key)}" tabindex="0" aria-expanded="${on}"><td><b>${fd(it.date)}</b><br>${pill(it)}</td>${showUnit?`<td><b>${esc(it.unit.code)}</b><small>${esc(it.unit.type)} · ${esc(it.unit.model)}</small></td>`:''}<td><span class="pm">${esc(it.name)}</span>${it.missed?`<small>${it.missed} slot PM sebelumnya terlewat</small>`:''}</td><td class="r">${num(it.h)}</td><td class="r">${it.late?'−'+num(-it.remain):num(it.remain)}</td><td class="r"><b>${rp(it.cost)}</b></td></tr>${on?`<tr class="det"><td colspan="${showUnit?6:5}">${breakdown(it.levels)}</td></tr>`:''}`}).join('')}</tbody></table><p class="note">Klik baris untuk melihat aktivitas, part, qty dan harga.</p>`;
+}
+function renderHead(){
+  const it=allItems(S.hz),late=it.filter(i=>i.late).length;
+  $('#kpi').innerHTML=`<div><span class="n">${it.length}</span><small>PM dalam ${S.hz} hari</small></div><div><span class="n y">${rp(it.reduce((s,i)=>s+i.cost,0))}</span><small>Budget ${S.hz} hari</small></div><div><span class="n ${late?'r':''}">${late}</span><small>Unit terlambat PM</small></div><div><span class="n">${units().length}</span><small>Unit terdaftar</small></div>`;
+  document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on',b.dataset.v===S.view));
+}
+function vJadwal(){
+  if(!units().length)return`<div class="card empty"><h2>Belum ada unit</h2><p>Mulai dengan menambah unit dan paket PM, atau isi data contoh (2 excavator, 2 bulldozer, harga ilustrasi) untuk mencoba aplikasinya.</p><button class="btn" data-act="sample">Isi data contoh</button> <button class="btn g" data-act="newunit">Tambah unit</button></div>`;
+  const items=allItems(S.hz);
+  const mon={};items.forEach(i=>{const d=i.late?today():i.date,k=iso(d).slice(0,7);(mon[k]??={k,d,c:0,n:0});mon[k].c+=i.cost;mon[k].n++});
+  const ms=Object.values(mon).sort((a,b)=>a.k<b.k?-1:1),mx=Math.max(1,...ms.map(m=>m.c));
+  const parts={};items.forEach(i=>i.levels.forEach(l=>(l.activities||[]).forEach(a=>(a.parts||[]).forEach(p=>{const k=(p.pn||'')+'|'+p.name+'|'+p.unit;const o=(parts[k]??={pn:p.pn,name:p.name,unit:p.unit,q:0,c:0});o.q+=+p.qty||0;o.c+=(+p.qty||0)*(+p.price||0)}))));
+  const pl=Object.values(parts).sort((a,b)=>b.c-a.c);
+  return`<div class="row2"><h2>Jadwal PM mendatang</h2><div class="seg" role="group" aria-label="Periode">${[30,60,90,180,365].map(d=>`<button data-act="hz" data-d="${d}" class="${S.hz===d?'on':''}">${d} hari</button>`).join('')}</div></div>
+  <div class="cols"><div class="card">${schedTable(items,true)}</div>
+  <div><div class="card"><h3>Budget per bulan</h3><p class="note">PM yang terlambat dihitung di bulan ini.</p><div class="bars" style="margin-top:12px">${ms.map(m=>`<div class="bar"><span>${m.d.toLocaleDateString('id-ID',{month:'short',year:'numeric'})}</span><i style="width:${(m.c/mx*100).toFixed(1)}%"></i><b>${rp(m.c)}</b></div>`).join('')||'<p class="mute">—</p>'}</div></div>
+  <div class="card"><h3>Rekap kebutuhan part</h3><p class="note">Total ${S.hz} hari ke depan, untuk perencanaan pembelian.</p><div class="scroll"><table><thead><tr><th>Part</th><th class="r">Qty</th><th class="r">Biaya</th></tr></thead><tbody>${pl.map(p=>`<tr><td>${esc(p.name)}${p.pn?`<small>${esc(p.pn)}</small>`:''}</td><td class="r">${num(p.q)} ${esc(p.unit)}</td><td class="r">${rp(p.c)}</td></tr>`).join('')||'<tr><td colspan="3" class="mute">—</td></tr>'}</tbody></table></div></div></div></div>
+  <p class="note">Prediksi tanggal = tanggal HM terakhir + (HM target − HM terakhir) ÷ rata-rata jam kerja per hari. Perbarui hourmeter secara rutin agar prediksi akurat.</p>`;
+}
+function vUnit(){
+  const us=units();if(!S.units[S.unit])S.unit=us[0]?.id||null;
+  const side=`<aside class="side"><div class="sideh"><h3>Unit</h3><button class="btn sm" data-act="newunit">+ Unit</button></div>${us.map(u=>{const n=schedule(u,{count:1})[0];return`<button class="item ${u.id===S.unit?'on':''}" data-act="selunit" data-id="${esc(u.id)}"><b>${esc(u.code)}</b><small>${esc(u.type)} · ${esc(u.model)}</small>${n?`${esc(n.name)} · ${pill(n)}`:''}</button>`}).join('')||'<p class="mute" style="padding:0 6px">Belum ada unit.</p>'}</aside>`;
+  const u=S.units[S.unit];
+  return`<div class="split">${side}<section>${u?unitDetail(u):`<div class="card empty"><h2>Belum ada unit</h2><p>Tambah unit alat berat, pilih paket PM-nya, lalu masukkan hourmeter.</p><button class="btn" data-act="newunit">Tambah unit</button> <button class="btn g" data-act="sample">Isi data contoh</button></div>`}</section></div>`;
+}
+function unitDetail(u){
+  const st=unitStat(u),plan=S.plans[u.planId],nx=schedule(u,{count:6}),n=nx[0],m=S.msg,id=esc(u.id),B='units.'+u.id+'.';
+  const hl=st.log.slice().reverse();
+  return`<div class="card"><h2>${esc(u.code)}</h2><p class="mute" style="margin:4px 0 0">${esc(u.type)} · ${esc(u.model)}${u.sn?' · S/N '+esc(u.sn):''} · Paket: ${plan?esc(plan.name):'<b style="color:var(--red)">belum dipilih</b>'}</p>
+  <div class="stats"><div><small class="mute">HM terakhir</small><div class="n">${st.last?num(st.hm)+' jam':'—'}</div><small class="mute">${st.last?fd(st.date):'Belum ada data'}</small></div>
+  <div><small class="mute">Rata-rata pemakaian</small><div class="n">${num(st.rate)} jam/hari</div><small class="mute">${esc(st.src)}</small></div>
+  <div><small class="mute">PM berikutnya</small><div class="n">${n?esc(n.name)+' @ '+num(n.h):'—'}</div>${n?`<small class="mute">${fd(n.date)}</small> ${pill(n)}`:''}</div>
+  <div><small class="mute">Budget PM berikutnya</small><div class="n">${n?rp(n.cost):'—'}</div></div></div></div>
+  <div class="g2"><form class="card" data-form="hm" data-id="${id}"><h3>Input hourmeter</h3><div class="form" style="margin-top:12px"><label>Tanggal<input type="date" name="date" value="${iso(today())}" required></label><label>Hourmeter (jam)<input type="number" name="hm" step="0.1" min="0" inputmode="decimal" placeholder="${st.last?num(st.hm):'mis. 4.120'}" required></label><button class="btn">Simpan HM</button></div><div class="msg ${m.hmE?'e':''}">${esc(m.hm||'')}</div></form>
+  <form class="card" data-form="pm" data-id="${id}"><h3>Catat PM selesai</h3><div class="form" style="margin-top:12px"><label>PM yang dikerjakan<select name="slot">${nx.slice(0,4).map(i=>`<option value="${i.h}">${esc(i.name)} — slot ${num(i.h)} jam</option>`).join('')||'<option value="">Isi HM & paket dulu</option>'}</select></label><label>Tanggal<input type="date" name="date" value="${iso(today())}" required></label><label>HM aktual<input type="number" name="hm" step="0.1" min="0" inputmode="decimal" value="${st.last?st.hm:''}" required></label><button class="btn">Catat</button></div><div class="msg ${m.pmE?'e':''}">${esc(m.pm||'')}</div></form></div>
+  <div class="card"><h3>Jadwal PM berikutnya</h3>${plan?'':'<p class="msg e">Pilih paket PM di bagian “Data unit” di bawah.</p>'}${st.last?schedTable(nx,false):'<p class="mute">Masukkan hourmeter pertama untuk memprediksi jadwal.</p>'}</div>
+  <div class="g2"><div class="card"><h3>Riwayat hourmeter</h3><div class="scroll"><table><thead><tr><th>Tanggal</th><th class="r">HM</th><th class="r">+Jam</th><th></th></tr></thead><tbody>${hl.map((e,i)=>{const p=hl[i+1];return`<tr><td>${fd(pd(e.date))}</td><td class="r">${num(e.hm)}</td><td class="r">${p?'+'+num(e.hm-p.hm):'—'}</td><td class="r"><button class="btn x" data-act="delhm" data-id="${esc(e.id)}" aria-label="Hapus">Hapus</button></td></tr>`}).join('')||'<tr><td colspan="4" class="mute">Belum ada data</td></tr>'}</tbody></table></div></div>
+  <div class="card"><h3>Riwayat PM</h3><div class="scroll"><table><thead><tr><th>Tanggal</th><th>PM</th><th class="r">HM</th><th></th></tr></thead><tbody>${[...(u.pmLog||[])].sort((a,b)=>a.date<b.date?1:-1).map(e=>`<tr><td>${fd(pd(e.date))}</td><td><span class="pm">${esc(e.name)}</span><small>slot ${num(e.slot)}</small></td><td class="r">${num(e.hm)}</td><td class="r"><button class="btn x" data-act="delpm" data-id="${esc(e.id)}">Hapus</button></td></tr>`).join('')||'<tr><td colspan="4" class="mute">Belum ada PM tercatat</td></tr>'}</tbody></table></div></div></div>
+  <details class="card" ${plan?'':'open'}><summary>Data unit</summary><div class="form" style="margin-top:12px">
+  <label>Model<input id="f-${B}model" data-bind="${B}model" value="${esc(u.model)}"></label>
+  <label>Serial No<input id="f-${B}sn" data-bind="${B}sn" value="${esc(u.sn)}"></label>
+  <label>Kode unit<input id="f-${B}code" data-bind="${B}code" value="${esc(u.code)}"></label>
+  <label>Jenis<input id="f-${B}type" data-bind="${B}type" value="${esc(u.type)}" list="jenis"></label>
+  <label>Paket PM<select id="f-${B}planId" data-bind="${B}planId"><option value="">— pilih —</option>${plans().map(p=>`<option value="${esc(p.id)}" ${p.id===u.planId?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
+  <label>Jam kerja/hari manual<input id="f-${B}rate" type="number" min="0" step="0.5" data-t="n" data-bind="${B}rate" value="${+u.rate||''}" placeholder="Otomatis"></label>
+  <button type="button" class="btn x" data-act="delunit" style="justify-self:start">Hapus unit</button></div>
+  <datalist id="jenis"><option>Excavator</option><option>Bulldozer</option><option>Wheel loader</option><option>Motor grader</option><option>Dump truck</option><option>Compactor</option></datalist>
+  <p class="note">Kosongkan jam kerja/hari agar dihitung otomatis dari riwayat hourmeter 90 hari terakhir.</p></details>`;
+}
+function vPlan(){
+  const ps=plans();if(!S.plans[S.plan])S.plan=ps[0]?.id||null;
+  const side=`<aside class="side"><div class="sideh"><h3>Paket PM</h3><button class="btn sm" data-act="newplan">+ Paket</button></div>${ps.map(p=>`<button class="item ${p.id===S.plan?'on':''}" data-act="selplan" data-id="${esc(p.id)}"><b>${esc(p.name)}</b><small>${(p.levels||[]).map(l=>'PM'+l.interval).join(' · ')||'Belum ada level'}</small></button>`).join('')||'<p class="mute" style="padding:0 6px">Belum ada paket.</p>'}</aside>`;
+  const p=S.plans[S.plan];
+  return`<div class="split">${side}<section>${p?planEd(p):`<div class="card empty"><h2>Belum ada paket PM</h2><p>Paket berisi level PM (PM250, PM500, …), tiap level berisi aktivitas, dan tiap aktivitas berisi part dengan qty dan harga.</p><button class="btn" data-act="newplan">Buat paket</button> <button class="btn g" data-act="sample">Isi data contoh</button></div>`}</section></div>`;
+}
+function planEd(p){
+  const B='plans.'+p.id+'.',used=units().filter(u=>u.planId===p.id).map(u=>esc(u.code)),ls=[...(p.levels||[])].sort((a,b)=>a.interval-b.interval);
+  const inp=(path,v,t,ph,al)=>`<input id="f-${path}" data-bind="${path}" ${t==='n'?'type="number" min="0" step="any" inputmode="decimal" data-t="n"':''} value="${esc(v)}" ${ph?`placeholder="${ph}"`:''} ${al?`aria-label="${al}"`:''}>`;
+  return`<div class="card"><label>Nama paket${inp(B+'name',p.name)}</label>
+  <label class="chk"><input type="checkbox" id="f-${B}cumulative" data-bind="${B}cumulative" data-t="b" ${p.cumulative!==false?'checked':''}><span><b>PM kumulatif</b> — PM besar ikut mengerjakan aktivitas PM kecil yang jatuh di jam yang sama (mis. PM1000 = PM250 + PM500 + PM1000).</span></label>
+  <p class="note">Dipakai oleh: ${used.join(', ')||'belum ada unit'}</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn g sm" data-act="dupplan">Duplikat paket</button><button class="btn x" data-act="delplan">Hapus paket</button></div></div>
+  ${ls.map(l=>{const LB=B+'levels.'+l.id+'.',cum=p.cumulative!==false?levelsAt(p,+l.interval):null;return`<div class="card"><div class="lvh"><span class="pm" style="font-size:26px">PM${esc(l.interval)}</span><label>Interval (jam)${inp(LB+'interval',l.interval,'n')}</label><div class="tot">Biaya level ini <b>${rp(lvlCost(l))}</b>${cum&&cum.levels.length>1?`<br><span class="mute">Total kumulatif saat ${num(l.interval)} jam: ${rp(costOf(cum.levels))}</span>`:''}</div><button class="btn x" data-act="dellvl" data-l="${esc(l.id)}">Hapus PM${esc(l.interval)}</button></div>
+  ${(l.activities||[]).map(a=>{const AB=LB+'activities.'+a.id+'.';return`<div class="act"><div class="acth">${inp(AB+'name',a.name,'','Nama aktivitas','Nama aktivitas')}<span>${rp(actCost(a))}</span><button class="btn x" data-act="delact" data-l="${esc(l.id)}" data-a="${esc(a.id)}">Hapus</button></div>
+  <table class="parts stack"><thead><tr><th>No. part</th><th>Nama part</th><th class="r">Qty</th><th>Satuan</th><th class="r">Harga satuan (Rp)</th><th class="r">Subtotal</th><th></th></tr></thead><tbody>${(a.parts||[]).map(x=>{const XB=AB+'parts.'+x.id+'.';return`<tr><td>${inp(XB+'pn',x.pn,'','','No. part')}</td><td>${inp(XB+'name',x.name,'','','Nama part')}</td><td style="width:90px">${inp(XB+'qty',x.qty,'n','','Qty')}</td><td style="width:100px">${inp(XB+'unit',x.unit,'','','Satuan')}</td><td style="width:150px">${inp(XB+'price',x.price,'n','','Harga')}</td><td class="r"><b>${rp((+x.qty||0)*(+x.price||0))}</b></td><td><button class="btn x" data-act="delpart" data-l="${esc(l.id)}" data-a="${esc(a.id)}" data-p="${esc(x.id)}" aria-label="Hapus part">✕</button></td></tr>`}).join('')}</tbody></table>
+  <button class="btn g sm" data-act="addpart" data-l="${esc(l.id)}" data-a="${esc(a.id)}" style="margin-top:8px">+ Part</button></div>`}).join('')}
+  <button class="btn g sm" data-act="addact" data-l="${esc(l.id)}" style="margin-top:12px">+ Aktivitas</button></div>`}).join('')}
+  <button class="btn" data-act="addlvl">+ Level PM</button>`;
+}
+function render(){
+  const a=document.activeElement,fid=a&&a.id&&main.contains(a)?a.id:null;
+  renderHead();
+  main.innerHTML=S.mode==='loading'?'<p class="empty">Memuat data…</p>':S.view==='unit'?vUnit():S.view==='paket'?vPlan():vJadwal();
+  if(fid){const e=document.getElementById(fid);if(e)e.focus()}
+}
+
+/* ---------- aksi ---------- */
+function setPath(path,val){
+  const seg=path.split('.'),kind=seg[0],id=seg[1];let o=S[kind][id];if(!o)return;
+  for(let i=2;i<seg.length-1;i++)o=Array.isArray(o)?o.find(x=>x.id===seg[i]):o[seg[i]];
+  if(o)o[seg[seg.length-1]]=val;persist(kind,id);
+}
+main.addEventListener('change',e=>{
+  const t=e.target,p=t.dataset.bind;if(!p)return;
+  let v=t.dataset.t==='b'?t.checked:t.dataset.t==='n'?(t.value===''?0:+t.value):t.value;
+  if(p.endsWith('.interval')){v=Math.round(v);if(!(v>0)){render();return}}
+  setPath(p,v);render();
+});
+main.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target,u=S.units[f.dataset.id];if(!u)return;
+  const fdata=new FormData(f),date=fdata.get('date'),hm=+fdata.get('hm');S.msg={};
+  if(f.dataset.form==='hm'){
+    const st=unitStat(u),bad=st.log.find(x=>(x.date<date&&+x.hm>hm)||(x.date>date&&+x.hm<hm));
+    if(!date||!(hm>=0)){S.msg={hm:'Isi tanggal dan hourmeter.',hmE:1}}
+    else if(bad){S.msg={hm:`Tidak konsisten dengan catatan ${fd(pd(bad.date))} (${num(bad.hm)} jam). Hourmeter tidak boleh mundur.`,hmE:1}}
+    else{u.hmLog=(u.hmLog||[]).filter(x=>x.date!==date);u.hmLog.push({id:uid(),date,hm});persist('units',u.id);S.msg={hm:`Tersimpan: ${num(hm)} jam pada ${fd(pd(date))}.`}}
+  }else{
+    const slot=+fdata.get('slot'),it=schedule(u,{count:6}).find(i=>i.h===slot);
+    if(!it||!date||!(hm>=0)){S.msg={pm:'Pilih PM, tanggal dan HM aktual.',pmE:1}}
+    else{(u.pmLog||(u.pmLog=[])).push({id:uid(),date,hm,slot,name:it.name,cost:it.cost});
+      if(!(u.hmLog||[]).some(x=>x.date===date)&&!unitStat(u).log.find(x=>(x.date<date&&+x.hm>hm)||(x.date>date&&+x.hm<hm)))(u.hmLog||(u.hmLog=[])).push({id:uid(),date,hm});
+      persist('units',u.id);S.msg={pm:`${it.name} dicatat selesai. Jadwal berikutnya diperbarui.`}}
+  }
+  render();
+});
+function arm(b){if(b.dataset.arm)return true;b.dataset.arm=1;const o=b.textContent;b.textContent='Yakin hapus?';setTimeout(()=>{delete b.dataset.arm;b.textContent=o},3000);return false}
+const curPlan=()=>S.plans[S.plan],findL=(p,l)=>(p.levels||[]).find(x=>x.id===l),findA=(p,l,a)=>(findL(p,l)?.activities||[]).find(x=>x.id===a);
+const A={
+  tab:b=>{S.view=b.dataset.v;S.msg={};try{history.replaceState(null,'','#'+S.view)}catch(e){}},
+  hz:b=>{S.hz=+b.dataset.d},
+  tog:b=>{const k=b.dataset.k;S.open.has(k)?S.open.delete(k):S.open.add(k)},
+  sample:()=>{const d=sampleData();for(const k of ['plans','units'])for(const [id,o] of Object.entries(d[k])){if(!S[k][id]){S[k][id]=o;persist(k,id)}}},
+  newunit:()=>{const u={id:uid(),code:'UNIT-'+(units().length+1),type:'Excavator',model:'',sn:'',planId:plans()[0]?.id||'',rate:0,hmLog:[],pmLog:[]};S.units[u.id]=u;S.unit=u.id;S.view='unit';persist('units',u.id)},
+  selunit:b=>{S.unit=b.dataset.id;S.msg={}},
+  delunit:b=>{if(!arm(b))return 0;delete S.units[S.unit];persist('units',S.unit);S.unit=null},
+  delhm:b=>{if(!arm(b))return 0;const u=S.units[S.unit];u.hmLog=u.hmLog.filter(x=>x.id!==b.dataset.id);persist('units',u.id)},
+  delpm:b=>{if(!arm(b))return 0;const u=S.units[S.unit];u.pmLog=u.pmLog.filter(x=>x.id!==b.dataset.id);persist('units',u.id)},
+  newplan:()=>{const p={id:uid(),name:'Paket PM baru',cumulative:true,levels:[{id:uid(),interval:250,activities:[]}]};S.plans[p.id]=p;S.plan=p.id;S.view='paket';persist('plans',p.id)},
+  selplan:b=>{S.plan=b.dataset.id},
+  dupplan:()=>{const p=structuredClone(curPlan());p.id=uid();p.name+=' (salinan)';S.plans[p.id]=p;S.plan=p.id;persist('plans',p.id)},
+  delplan:b=>{if(!arm(b))return 0;delete S.plans[S.plan];persist('plans',S.plan);S.plan=null},
+  addlvl:()=>{const p=curPlan(),mx=Math.max(0,...(p.levels||[]).map(l=>+l.interval));(p.levels||(p.levels=[])).push({id:uid(),interval:mx?mx*2:250,activities:[]});persist('plans',p.id)},
+  dellvl:b=>{if(!arm(b))return 0;const p=curPlan();p.levels=p.levels.filter(l=>l.id!==b.dataset.l);persist('plans',p.id)},
+  addact:b=>{const p=curPlan(),l=findL(p,b.dataset.l),id=uid();(l.activities||(l.activities=[])).push({id,name:'',parts:[{id:uid(),pn:'',name:'',qty:1,unit:'pcs',price:0}]});persist('plans',p.id);render();document.getElementById(`f-plans.${p.id}.levels.${l.id}.activities.${id}.name`)?.focus();return 0},
+  delact:b=>{if(!arm(b))return 0;const p=curPlan(),l=findL(p,b.dataset.l);l.activities=l.activities.filter(a=>a.id!==b.dataset.a);persist('plans',p.id)},
+  addpart:b=>{const p=curPlan(),a=findA(p,b.dataset.l,b.dataset.a),id=uid();(a.parts||(a.parts=[])).push({id,pn:'',name:'',qty:1,unit:'pcs',price:0});persist('plans',p.id);render();document.getElementById(`f-plans.${p.id}.levels.${b.dataset.l}.activities.${a.id}.parts.${id}.pn`)?.focus();return 0},
+  delpart:b=>{if(!arm(b))return 0;const p=curPlan(),a=findA(p,b.dataset.l,b.dataset.a);a.parts=a.parts.filter(x=>x.id!==b.dataset.p);persist('plans',p.id)},
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||!A[b.dataset.act])return;e.preventDefault();if(A[b.dataset.act](b)!==0)render()});
+main.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr[data-act]')){e.preventDefault();A.tog(e.target);render()}});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(['jadwal','unit','paket'].includes(h)&&h!==S.view){S.view=h;render()}});
+boot();
+}
+</script>
+</body>
+</html>
