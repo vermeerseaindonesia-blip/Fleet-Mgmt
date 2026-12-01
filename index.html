@@ -96,7 +96,7 @@ tr.det td{background:var(--yt);padding:4px 10px 16px}
 .lvh label{width:150px}
 .tot{font-size:15px;text-align:right}.tot b{font-size:18px}
 .act{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px;background:var(--soft)}
-.acth{display:flex;gap:10px;align-items:center;margin-bottom:8px}.acth input{font-weight:600}.acth span{white-space:nowrap;font-weight:600}
+.acth{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}.acth>input{flex:1 1 200px;width:auto}.act .parts{margin-top:8px}.tg{font-size:20px;min-width:40px;color:var(--ink)}.cnt{white-space:nowrap}.acth input{font-weight:600}.acth span{white-space:nowrap;font-weight:600}
 .parts td{padding:4px}.parts input{min-height:40px}.parts th{padding:4px}
 .parts td.r{padding-top:12px}
 .empty{text-align:center;padding:48px 16px}
@@ -174,7 +174,7 @@ const today=()=>{const d=new Date();d.setHours(0,0,0,0);return d};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 
-const S={plans:{},units:{},view:'jadwal',unit:null,plan:null,hz:90,open:new Set(),mode:'loading',msg:{}};
+const S={plans:{},units:{},view:'jadwal',unit:null,plan:null,hz:90,open:new Set(),exp:new Set(),mode:'loading',msg:{}};
 let db=null;const timers={},busy={},dirty=new Set();
 try{const h=location.hash.slice(1);if(['jadwal','unit','paket'].includes(h))S.view=h}catch(e){}
 
@@ -324,10 +324,10 @@ function draftEd(key,u,plan){
   return`<div class="form"><label>Service yang dikerjakan<input id="f-${P}name" data-bind="${P}name" list="pml-${esc(u.id)}" value="${esc(svc(d.name))}" placeholder="mis. Service 250"></label>
   <label>Tanggal<input type="date" id="f-${P}date" data-bind="${P}date" value="${esc(d.date)}"></label>
   <label>HM aktual${inp(P+'hm',d.hm,'n')}</label></div>
-  <div class="row2" style="margin:16px 0 0"><h4>Aktivitas &amp; part yang dikerjakan</h4><button type="button" class="btn g sm" data-act="dreset" data-d="${key}">Isi ulang dari paket</button></div>
-  ${(d.activities||[]).map(a=>{const AB=P+'activities.'+a.id+'.';return`<div class="act"><div class="acth">${inp(AB+'name',a.name,'','Nama aktivitas','Nama aktivitas')}<span>${rp(actCost(a))}</span><button type="button" class="btn x" data-act="ddelact" data-d="${key}" data-a="${esc(a.id)}">Hapus</button></div>
-  <table class="parts stack"><thead><tr><th>No. part</th><th>Nama part</th><th class="r">Qty</th><th>Satuan</th><th class="r">Harga satuan (Rp)</th><th class="r">Subtotal</th><th></th></tr></thead><tbody>${(a.parts||[]).map(x=>{const XB=AB+'parts.'+x.id+'.';return`<tr><td>${inp(XB+'pn',x.pn,'','','No. part')}</td><td>${inp(XB+'name',x.name,'','','Nama part')}</td><td style="width:90px">${inp(XB+'qty',x.qty,'n','','Qty')}</td><td style="width:100px">${inp(XB+'unit',x.unit,'','','Satuan')}</td><td style="width:150px">${inp(XB+'price',x.price,'n','','Harga')}</td><td class="r"><b>${rp((+x.qty||0)*(+x.price||0))}</b></td><td><button type="button" class="btn x" data-act="ddelpart" data-d="${key}" data-a="${esc(a.id)}" data-p="${esc(x.id)}" aria-label="Hapus part">✕</button></td></tr>`}).join('')}</tbody></table>
-  <button type="button" class="btn g sm" data-act="daddpart" data-d="${key}" data-a="${esc(a.id)}" style="margin-top:8px">+ Part</button></div>`}).join('')||'<p class="mute">Belum ada aktivitas. Pilih jenis Service yang ada di paket, atau tambah aktivitas manual.</p>'}
+  <div class="row2" style="margin:16px 0 0"><h4>Aktivitas &amp; part yang dikerjakan</h4><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn g sm" data-act="expall" data-d="${key}">Buka semua</button><button type="button" class="btn g sm" data-act="colall">Tutup semua</button><button type="button" class="btn g sm" data-act="dreset" data-d="${key}">Isi ulang dari paket</button></div></div>
+  ${(d.activities||[]).map(a=>{const AB=P+'activities.'+a.id+'.';return`<div class="act"><div class="acth"><button type="button" class="btn x tg" data-act="tgact" data-a="${esc(a.id)}" aria-expanded="${S.exp.has(a.id)}" aria-label="Buka/tutup">${S.exp.has(a.id)?'▾':'▸'}</button>${inp(AB+'name',a.name,'','Nama aktivitas','Nama aktivitas')}<small class="mute cnt">${(a.parts||[]).length} part</small><span>${rp(actCost(a))}</span><button type="button" class="btn x" data-act="ddelact" data-d="${key}" data-a="${esc(a.id)}">Hapus</button></div>
+  ${S.exp.has(a.id)?`<table class="parts stack"><thead><tr><th>No. part</th><th>Nama part</th><th class="r">Qty</th><th>Satuan</th><th class="r">Harga satuan (Rp)</th><th class="r">Subtotal</th><th></th></tr></thead><tbody>${(a.parts||[]).map(x=>{const XB=AB+'parts.'+x.id+'.';return`<tr><td>${inp(XB+'pn',x.pn,'','','No. part')}</td><td>${inp(XB+'name',x.name,'','','Nama part')}</td><td style="width:90px">${inp(XB+'qty',x.qty,'n','','Qty')}</td><td style="width:100px">${inp(XB+'unit',x.unit,'','','Satuan')}</td><td style="width:150px">${inp(XB+'price',x.price,'n','','Harga')}</td><td class="r"><b>${rp((+x.qty||0)*(+x.price||0))}</b></td><td><button type="button" class="btn x" data-act="ddelpart" data-d="${key}" data-a="${esc(a.id)}" data-p="${esc(x.id)}" aria-label="Hapus part">✕</button></td></tr>`}).join('')}</tbody></table>
+  <button type="button" class="btn g sm" data-act="daddpart" data-d="${key}" data-a="${esc(a.id)}" style="margin-top:8px">+ Part</button>`:''}</div>`}).join('')||'<p class="mute">Belum ada aktivitas. Pilih jenis Service yang ada di paket, atau tambah aktivitas manual.</p>'}
   <div class="row2" style="margin-top:12px"><button type="button" class="btn g sm" data-act="daddact" data-d="${key}">+ Aktivitas</button><div class="tot">Total biaya aktual <b>${rp(dCost(d))}</b></div></div>
   <div class="form" style="margin-top:8px"><label class="wide">Catatan<textarea id="f-${P}note" data-bind="${P}note" rows="2" placeholder="mis. temuan saat Service, kondisi oli, mekanik yang mengerjakan">${esc(d.note)}</textarea></label>
   <label class="wide">Backlog<textarea id="f-${P}backlog" data-bind="${P}backlog" rows="2" placeholder="Pekerjaan / temuan yang harus ditindaklanjuti, mis. seal bocor, order part">${esc(d.backlog)}</textarea></label>
@@ -377,10 +377,10 @@ function planEd(p){
   <p class="note">Dipakai oleh: ${used.join(', ')||'belum ada unit'}</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn g sm" data-act="dupplan">Duplikat paket</button><button class="btn x" data-act="delplan">Hapus paket</button></div></div>
   ${ls.map(l=>{const LB=B+'levels.'+l.id+'.',cum=p.cumulative!==false?levelsAt(p,+l.interval):null;return`<div class="card"><div class="lvh"><span class="pm" style="font-size:26px">Service ${esc(l.interval)}</span><label>Interval (jam)${inp(LB+'interval',l.interval,'n')}</label><div class="tot">Biaya level ini <b>${rp(lvlCost(l))}</b>${cum&&cum.levels.length>1?`<br><span class="mute">Total kumulatif saat ${num(l.interval)} jam: ${rp(costOf(cum.levels))}</span>`:''}</div><button class="btn x" data-act="dellvl" data-l="${esc(l.id)}">Hapus Service ${esc(l.interval)}</button></div>
-  ${(l.activities||[]).map(a=>{const AB=LB+'activities.'+a.id+'.';return`<div class="act"><div class="acth">${inp(AB+'name',a.name,'','Nama aktivitas','Nama aktivitas')}<span>${rp(actCost(a))}</span><button class="btn x" data-act="delact" data-l="${esc(l.id)}" data-a="${esc(a.id)}">Hapus</button></div>
-  <table class="parts stack"><thead><tr><th>No. part</th><th>Nama part</th><th class="r">Qty</th><th>Satuan</th><th class="r">Harga satuan (Rp)</th><th class="r">Subtotal</th><th></th></tr></thead><tbody>${(a.parts||[]).map(x=>{const XB=AB+'parts.'+x.id+'.';return`<tr><td>${inp(XB+'pn',x.pn,'','','No. part')}</td><td>${inp(XB+'name',x.name,'','','Nama part')}</td><td style="width:90px">${inp(XB+'qty',x.qty,'n','','Qty')}</td><td style="width:100px">${inp(XB+'unit',x.unit,'','','Satuan')}</td><td style="width:150px">${inp(XB+'price',x.price,'n','','Harga')}</td><td class="r"><b>${rp((+x.qty||0)*(+x.price||0))}</b></td><td><button class="btn x" data-act="delpart" data-l="${esc(l.id)}" data-a="${esc(a.id)}" data-p="${esc(x.id)}" aria-label="Hapus part">✕</button></td></tr>`}).join('')}</tbody></table>
-  <button class="btn g sm" data-act="addpart" data-l="${esc(l.id)}" data-a="${esc(a.id)}" style="margin-top:8px">+ Part</button></div>`}).join('')}
-  <button class="btn g sm" data-act="addact" data-l="${esc(l.id)}" style="margin-top:12px">+ Aktivitas</button></div>`}).join('')}
+  ${(l.activities||[]).map(a=>{const AB=LB+'activities.'+a.id+'.';return`<div class="act"><div class="acth"><button type="button" class="btn x tg" data-act="tgact" data-a="${esc(a.id)}" aria-expanded="${S.exp.has(a.id)}" aria-label="Buka/tutup">${S.exp.has(a.id)?'▾':'▸'}</button>${inp(AB+'name',a.name,'','Nama aktivitas','Nama aktivitas')}<small class="mute cnt">${(a.parts||[]).length} part</small><span>${rp(actCost(a))}</span><button class="btn x" data-act="delact" data-l="${esc(l.id)}" data-a="${esc(a.id)}">Hapus</button></div>
+  ${S.exp.has(a.id)?`<table class="parts stack"><thead><tr><th>No. part</th><th>Nama part</th><th class="r">Qty</th><th>Satuan</th><th class="r">Harga satuan (Rp)</th><th class="r">Subtotal</th><th></th></tr></thead><tbody>${(a.parts||[]).map(x=>{const XB=AB+'parts.'+x.id+'.';return`<tr><td>${inp(XB+'pn',x.pn,'','','No. part')}</td><td>${inp(XB+'name',x.name,'','','Nama part')}</td><td style="width:90px">${inp(XB+'qty',x.qty,'n','','Qty')}</td><td style="width:100px">${inp(XB+'unit',x.unit,'','','Satuan')}</td><td style="width:150px">${inp(XB+'price',x.price,'n','','Harga')}</td><td class="r"><b>${rp((+x.qty||0)*(+x.price||0))}</b></td><td><button class="btn x" data-act="delpart" data-l="${esc(l.id)}" data-a="${esc(a.id)}" data-p="${esc(x.id)}" aria-label="Hapus part">✕</button></td></tr>`}).join('')}</tbody></table>
+  <button class="btn g sm" data-act="addpart" data-l="${esc(l.id)}" data-a="${esc(a.id)}" style="margin-top:8px">+ Part</button>`:''}</div>`}).join('')}
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn g sm" data-act="addact" data-l="${esc(l.id)}">+ Aktivitas</button><button class="btn g sm" data-act="expall" data-l="${esc(l.id)}">Buka semua</button><button class="btn g sm" data-act="colall" data-l="${esc(l.id)}">Tutup semua</button></div></div>`}).join('')}
   <button class="btn" data-act="addlvl">+ Level Service</button>`;
 }
 function render(){
@@ -443,9 +443,12 @@ const A={
   delhm:b=>{if(!arm(b))return 0;const u=S.units[S.unit];u.hmLog=u.hmLog.filter(x=>x.id!==b.dataset.id);persist('units',u.id)},
   editpm:b=>{const u=S.units[S.unit],e=(u.pmLog||[]).find(x=>x.id===b.dataset.id);if(!e)return;S.editPm=e.id;S.edraft={unit:u.id,editId:e.id,name:svc(e.name),date:e.date,hm:e.hm,note:e.note||'',backlog:e.backlog||'',blDone:!!e.blDone,activities:e.activities?structuredClone(e.activities):fromPlan(S.plans[u.planId],svc(e.name))}},
   canceledit:()=>{S.editPm=null;S.edraft=null},
+  tgact:b=>{const a=b.dataset.a;S.exp.has(a)?S.exp.delete(a):S.exp.add(a)},
+  expall:b=>{const acts=b.dataset.d?(S[b.dataset.d].activities||[]):(findL(curPlan(),b.dataset.l)?.activities||[]);acts.forEach(a=>S.exp.add(a.id))},
+  colall:b=>{const acts=b.dataset.l?(findL(curPlan(),b.dataset.l)?.activities||[]):null;if(acts)acts.forEach(a=>S.exp.delete(a.id));else S.exp.clear()},
   dreset:b=>{const d=S[b.dataset.d],u=S.units[d.unit];d.activities=fromPlan(S.plans[u.planId],normPm(d.name))},
   dclear:()=>{S.draft=null;S.msg={}},
-  daddact:b=>{(S[b.dataset.d].activities||(S[b.dataset.d].activities=[])).push({id:uid(),name:'',parts:[{id:uid(),pn:'',name:'',qty:1,unit:'pcs',price:0}]})},
+  daddact:b=>{const nid=uid();S.exp.add(nid);(S[b.dataset.d].activities||(S[b.dataset.d].activities=[])).push({id:nid,name:'',parts:[{id:uid(),pn:'',name:'',qty:1,unit:'pcs',price:0}]})},
   ddelact:b=>{if(!arm(b))return 0;const d=S[b.dataset.d];d.activities=d.activities.filter(a=>a.id!==b.dataset.a)},
   daddpart:b=>{const a=S[b.dataset.d].activities.find(x=>x.id===b.dataset.a);a.parts.push({id:uid(),pn:'',name:'',qty:1,unit:'pcs',price:0})},
   ddelpart:b=>{const a=S[b.dataset.d].activities.find(x=>x.id===b.dataset.a);a.parts=a.parts.filter(x=>x.id!==b.dataset.p)},
@@ -456,7 +459,7 @@ const A={
   delplan:b=>{if(!arm(b))return 0;delete S.plans[S.plan];persist('plans',S.plan);S.plan=null},
   addlvl:()=>{const p=curPlan(),mx=Math.max(0,...(p.levels||[]).map(l=>+l.interval));(p.levels||(p.levels=[])).push({id:uid(),interval:mx?mx*2:250,activities:[]});persist('plans',p.id)},
   dellvl:b=>{if(!arm(b))return 0;const p=curPlan();p.levels=p.levels.filter(l=>l.id!==b.dataset.l);persist('plans',p.id)},
-  addact:b=>{const p=curPlan(),l=findL(p,b.dataset.l),id=uid();(l.activities||(l.activities=[])).push({id,name:'',parts:[{id:uid(),pn:'',name:'',qty:1,unit:'pcs',price:0}]});persist('plans',p.id);render();document.getElementById(`f-plans.${p.id}.levels.${l.id}.activities.${id}.name`)?.focus();return 0},
+  addact:b=>{const p=curPlan(),l=findL(p,b.dataset.l),id=uid();S.exp.add(id);(l.activities||(l.activities=[])).push({id,name:'',parts:[{id:uid(),pn:'',name:'',qty:1,unit:'pcs',price:0}]});persist('plans',p.id);render();document.getElementById(`f-plans.${p.id}.levels.${l.id}.activities.${id}.name`)?.focus();return 0},
   delact:b=>{if(!arm(b))return 0;const p=curPlan(),l=findL(p,b.dataset.l);l.activities=l.activities.filter(a=>a.id!==b.dataset.a);persist('plans',p.id)},
   addpart:b=>{const p=curPlan(),a=findA(p,b.dataset.l,b.dataset.a),id=uid();(a.parts||(a.parts=[])).push({id,pn:'',name:'',qty:1,unit:'pcs',price:0});persist('plans',p.id);render();document.getElementById(`f-plans.${p.id}.levels.${b.dataset.l}.activities.${a.id}.parts.${id}.pn`)?.focus();return 0},
   delpart:b=>{if(!arm(b))return 0;const p=curPlan(),a=findA(p,b.dataset.l,b.dataset.a);a.parts=a.parts.filter(x=>x.id!==b.dataset.p);persist('plans',p.id)},
