@@ -415,10 +415,10 @@ let CAT=null,pnKey=null;const CAT_CH=150000;
 const clean=s=>String(s??'').replace(/[\^|~\r\n\t]/g,' ').replace(/\s+/g,' ').trim();
 const PK=s=>clean(s).toUpperCase();
 function makeCat(list){
-  const c={models:[],arrs:[],groups:[],rows:[]},mi=new Map(),ai=new Map(),gi=new Map(),seen=new Set();
+  const c={models:[],arrs:[],groups:[],rows:[]},mi=new Map(),ai=new Map(),gi=new Map(),seen=new Map();
   const ix=(m,arr,v)=>{v=clean(v);if(!m.has(v)){m.set(v,arr.length);arr.push(v)}return m.get(v)};
-  for(const r of list){const pn=clean(r.pn);if(!pn)continue;const k=PK(pn)+'|'+clean(r.m)+'|'+clean(r.a)+'|'+clean(r.g);if(seen.has(k))continue;seen.add(k);
-    c.rows.push({pn,m:ix(mi,c.models,r.m),a:ix(ai,c.arrs,r.a),g:ix(gi,c.groups,r.g),n:clean(r.n),p:+String(r.p||'').replace(/[^\d.]/g,'')||0,u:clean(r.u)})}
+  for(const r of list){const pn=clean(r.pn);if(!pn)continue;const k=PK(pn)+'|'+clean(r.m)+'|'+clean(r.a)+'|'+clean(r.g),old=seen.get(k);if(old){if(clean(r.n))old.n=clean(r.n);const pp=+String(r.p||'').replace(/[^\d.]/g,'');if(pp)old.p=pp;if(clean(r.u))old.u=clean(r.u);continue}
+    const row={pn,m:ix(mi,c.models,r.m),a:ix(ai,c.arrs,r.a),g:ix(gi,c.groups,r.g),n:clean(r.n),p:+String(r.p||'').replace(/[^\d.]/g,'')||0,u:clean(r.u)};seen.set(k,row);c.rows.push(row)}
   return catIndex(c);
 }
 function catIndex(c){c.by=new Map();for(const r of c.rows){const k=PK(r.pn);let a=c.by.get(k);if(!a){a=[];c.by.set(k,a)}a.push(r)}return c}
@@ -517,7 +517,7 @@ function vTransfer(){
   const ms=CAT.models.map((m,i)=>({m,i})).filter(x=>x.m).sort((a,b)=>a.m.localeCompare(b.m,'id',{numeric:true}));
   setTimeout(catResults,0);
   return up+`<div class="card"><div class="row2"><h3>Referensi part tersimpan</h3><button class="btn x" data-act="catdel">Hapus semua referensi</button></div>
-  <p class="note">${num(CAT.rows.length)} baris · ${num(CAT.by.size)} part number · ${num(ms.length)} model${CAT.src?' · sumber: '+esc(CAT.src):''}${CAT.updated?' · '+fd(new Date(CAT.updated)):''}</p>
+  ${CAT.rows.some(r=>r.n)?'':'<p class="msg e">Referensi yang tersimpan belum punya kolom Name, jadi kolom Name terisi nama grup. Unggah ulang file CSV yang berisi kolom Name, lalu pilih <b>Ganti semua referensi</b>.</p>'}<p class="note">${num(CAT.rows.length)} baris · ${num(CAT.by.size)} part number · ${num(ms.length)} model${CAT.src?' · sumber: '+esc(CAT.src):''}${CAT.updated?' · '+fd(new Date(CAT.updated)):''}</p>
   <div class="form" style="margin:12px 0"><label>Cari part number / Name / grup<input id="catq" value="${esc(S.catQ||'')}" placeholder="mis. 299013892 atau Hydraulic" autocomplete="off"></label><label>Model<select id="catm"><option value="">Semua model</option>${ms.map(x=>`<option value="${x.i}" ${String(S.catM)===String(x.i)?'selected':''}>${esc(x.m)}</option>`).join('')}</select></label></div>
   <div id="catres"></div></div>`;
 }
