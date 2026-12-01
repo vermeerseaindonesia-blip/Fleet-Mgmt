@@ -244,8 +244,8 @@ function schedule(u,{maxDays=null,count=null}={}){
   const plan=S.plans[u.planId];if(!plan)return[];
   const st=unitStat(u);if(!st.last)return[];
   const b=baseOf(plan);if(!b)return[];
-  const pms=[...(u.pmLog||[])].sort((a,c)=>(a.slot||a.hm)-(c.slot||c.hm)),lp=pms[pms.length-1];
-  let k=lp?Math.round((+lp.slot||+lp.hm)/b)+1:Math.floor(st.hm/b)+1;
+  const pmh=(u.pmLog||[]).map(e=>+e.hm).filter(x=>x>=0);
+  let k=pmh.length?Math.round(Math.max(...pmh)/b)+1:Math.floor(st.hm/b)+1;
   const out=[],t0=today();
   for(let i=0;i<500;i++,k++){
     const h=k*b,L=levelsAt(plan,h);if(!L)continue;
@@ -298,17 +298,19 @@ function vUnit(){
   const u=S.units[S.unit];
   return`<div class="split">${side}<section>${u?unitDetail(u):`<div class="card empty"><h2>Belum ada unit</h2><p>Tambah unit alat berat, pilih paket PM-nya, lalu masukkan hourmeter.</p><button class="btn" data-act="newunit">Tambah unit</button> <button class="btn g" data-act="sample">Isi data contoh</button></div>`}</section></div>`;
 }
-function pastSlots(u,st){
-  const plan=S.plans[u.planId],b=plan&&baseOf(plan);if(!b)return[];
-  const done=new Set((u.pmLog||[]).map(e=>+e.slot)),out=[];
-  for(let h=b;h<=st.hm&&out.length<2000;h+=b){const L=levelsAt(plan,h);if(L&&!done.has(h))out.push({h,name:L.name})}
-  return out;
-}
-function slotOptions(u,st,nx){
-  const up=nx.filter(i=>!i.late).slice(0,4),late=nx.filter(i=>i.late),past=pastSlots(u,st).filter(s=>!late.some(i=>i.h===s.h)).reverse();
-  const o=i=>`<option value="${i.h}" ${S.lastSlot===u.id+':'+i.h?'selected':''}>${esc(i.name)} — slot ${num(i.h)} jam</option>`;
-  if(!up.length&&!late.length&&!past.length)return'<option value="">Isi HM &amp; paket dulu</option>';
-  return(late.length?`<optgroup label="Terlambat">${late.map(o).join('')}</optgroup>`:'')+(up.length?`<optgroup label="Jadwal berikutnya">${up.map(o).join('')}</optgroup>`:'')+(past.length?`<optgroup label="Riwayat sejak awal (belum tercatat)">${past.map(o).join('')}</optgroup>`:'');
+const normPm=s=>{const t=String(s||'').trim(),m=t.replace(/\s+/g,'').match(/^pm(\d+)$/i);return m?'PM'+m[1]:t};
+function pmCost(plan,name){const m=/^PM(\d+)$/.exec(name);if(!plan||!m)return 0;const iv=+m[1];if(!(plan.levels||[]).some(l=>+l.interval===iv))return 0;const L=levelsAt(plan,iv);return L?costOf(L.levels):0}
+const pmList=(plan,id)=>`<datalist id="${id}">${[...((plan&&plan.levels)||[])].sort((a,b)=>a.interval-b.interval).map(l=>`<option value="PM${esc(l.interval)}">`).join('')}</datalist>`;
+function pmRow(u,e,B,plan){
+  if(S.editPm===e.id)return`<tr class="det"><td colspan="5"><form data-form="pmedit" data-id="${esc(u.id)}" data-pid="${esc(e.id)}" class="form" style="padding:8px 0">
+  <label>PM yang dikerjakan<input name="pm" list="pml-${esc(u.id)}" value="${esc(e.name)}" required></label>
+  <label>Tanggal<input type="date" name="date" value="${esc(e.date)}" required></label>
+  <label>HM aktual<input type="number" name="hm" step="0.1" min="0" inputmode="decimal" value="${esc(e.hm)}" required></label>
+  <label class="wide">Catatan<textarea name="note" rows="2">${esc(e.note)}</textarea></label>
+  <label class="wide">Backlog<textarea name="backlog" rows="2">${esc(e.backlog)}</textarea></label>
+  <label class="chk wide"><input type="checkbox" name="blDone" ${e.blDone?'checked':''}> Backlog selesai ditindaklanjuti</label>
+  <div class="wide" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Simpan</button><button type="button" class="btn g" data-act="canceledit">Batal</button></div></form></td></tr>`;
+  return`<tr><td>${fd(pd(e.date))}</td><td><span class="pm">${esc(e.name)}</span>${e.cost?`<small>${rp(e.cost)}</small>`:''}</td><td class="r">${num(e.hm)}</td><td>${e.note?`<div class="nt" style="margin-top:0"><b>Catatan</b>${esc(e.note)}</div>`:''}${e.backlog?`<div class="nt bl ${e.blDone?'done':''}"><b>Backlog</b><span>${esc(e.backlog)}</span><label class="chk"><input type="checkbox" id="f-${B}pmLog.${esc(e.id)}.blDone" data-bind="${B}pmLog.${esc(e.id)}.blDone" data-t="b" ${e.blDone?'checked':''}> Selesai ditindaklanjuti</label></div>`:''}${!e.note&&!e.backlog?'<span class="mute">—</span>':''}</td><td class="r"><button class="btn x" data-act="editpm" data-id="${esc(e.id)}">Edit</button><button class="btn x" data-act="delpm" data-id="${esc(e.id)}">Hapus</button></td></tr>`;
 }
 function unitDetail(u){
   const st=unitStat(u),plan=S.plans[u.planId],nx=schedule(u,{count:6}),n=nx[0],m=S.msg,id=esc(u.id),B='units.'+u.id+'.';
@@ -319,10 +321,10 @@ function unitDetail(u){
   <div><small class="mute">PM berikutnya</small><div class="n">${n?esc(n.name)+' @ '+num(n.h):'—'}</div>${n?`<small class="mute">${fd(n.date)}</small> ${pill(n)}`:''}</div>
   <div><small class="mute">Budget PM berikutnya</small><div class="n">${n?rp(n.cost):'—'}</div></div></div></div>
   <div class="g2"><form class="card" data-form="hm" data-id="${id}"><h3>Input hourmeter</h3><div class="form" style="margin-top:12px"><label>Tanggal<input type="date" name="date" value="${iso(today())}" required></label><label>Hourmeter (jam)<input type="number" name="hm" step="0.1" min="0" inputmode="decimal" placeholder="${st.last?num(st.hm):'mis. 4.120'}" required></label><button class="btn">Simpan HM</button></div><div class="msg ${m.hmE?'e':''}">${esc(m.hm||'')}</div></form>
-  <form class="card" data-form="pm" data-id="${id}"><h3>Catat PM selesai</h3><div class="form" style="margin-top:12px"><label>PM yang dikerjakan<select name="slot">${slotOptions(u,st,nx)}</select></label><label>Tanggal<input type="date" name="date" value="${iso(today())}" required></label><label>HM aktual<input type="number" name="hm" step="0.1" min="0" inputmode="decimal" value="${st.last?st.hm:''}" required></label><label class="wide">Catatan<textarea name="note" rows="2" placeholder="mis. temuan saat PM, kondisi oli, mekanik yang mengerjakan"></textarea></label><label class="wide">Backlog<textarea name="backlog" rows="2" placeholder="Pekerjaan / temuan yang harus ditindaklanjuti, mis. seal bocor, order part"></textarea></label><button class="btn">Catat</button></div><div class="msg ${m.pmE?'e':''}">${esc(m.pm||'')}</div><p class="note">Untuk mencatat PM lama, pilih slotnya di grup “Riwayat sejak awal”, lalu isi tanggal dan HM saat PM itu dikerjakan.</p></form></div>
+  <form class="card" data-form="pm" data-id="${id}"><h3>Catat PM selesai</h3><div class="form" style="margin-top:12px"><label>PM yang dikerjakan<input name="pm" list="pml-${id}" value="${n?esc(n.name):''}" placeholder="mis. PM250" required></label>${pmList(plan,'pml-'+id)}<label>Tanggal<input type="date" name="date" value="${iso(today())}" required></label><label>HM aktual<input type="number" name="hm" step="0.1" min="0" inputmode="decimal" value="${st.last?st.hm:''}" required></label><label class="wide">Catatan<textarea name="note" rows="2" placeholder="mis. temuan saat PM, kondisi oli, mekanik yang mengerjakan"></textarea></label><label class="wide">Backlog<textarea name="backlog" rows="2" placeholder="Pekerjaan / temuan yang harus ditindaklanjuti, mis. seal bocor, order part"></textarea></label><button class="btn">Catat</button></div><div class="msg ${m.pmE?'e':''}">${esc(m.pm||'')}</div><p class="note">Pilih atau ketik jenis PM apa saja (termasuk PM lama sejak awal alat dipakai), lalu isi tanggal dan HM saat PM itu dikerjakan. Jadwal berikutnya dihitung dari HM PM terakhir.</p></form></div>
   <div class="card"><h3>Jadwal PM berikutnya</h3>${plan?'':'<p class="msg e">Pilih paket PM di bagian “Data unit” di bawah.</p>'}${st.last?schedTable(nx,false):'<p class="mute">Masukkan hourmeter pertama untuk memprediksi jadwal.</p>'}</div>
-  <div class="g2"><div class="card"><h3>Riwayat hourmeter</h3><div class="scroll"><table><thead><tr><th>Tanggal</th><th class="r">HM</th><th class="r">+Jam</th><th></th></tr></thead><tbody>${hl.map((e,i)=>{const p=hl[i+1];return`<tr><td>${fd(pd(e.date))}</td><td class="r">${num(e.hm)}</td><td class="r">${p?'+'+num(e.hm-p.hm):'—'}</td><td class="r"><button class="btn x" data-act="delhm" data-id="${esc(e.id)}" aria-label="Hapus">Hapus</button></td></tr>`}).join('')||'<tr><td colspan="4" class="mute">Belum ada data</td></tr>'}</tbody></table></div></div>
-  <div class="card"><h3>Riwayat PM</h3>${(()=>{const n=(u.pmLog||[]).filter(e=>e.backlog&&!e.blDone).length;return n?`<p class="pill s">${n} backlog terbuka</p>`:''})()}<div class="scroll"><table><thead><tr><th>Tanggal</th><th>PM</th><th class="r">HM</th><th></th></tr></thead><tbody>${[...(u.pmLog||[])].sort((a,b)=>(+b.slot||0)-(+a.slot||0)).map(e=>`<tr><td>${fd(pd(e.date))}</td><td><span class="pm">${esc(e.name)}</span><small>slot ${num(e.slot)}</small>${e.note?`<div class="nt"><b>Catatan</b>${esc(e.note)}</div>`:''}${e.backlog?`<div class="nt bl ${e.blDone?'done':''}"><b>Backlog</b><span>${esc(e.backlog)}</span><label class="chk"><input type="checkbox" id="f-${B}pmLog.${esc(e.id)}.blDone" data-bind="${B}pmLog.${esc(e.id)}.blDone" data-t="b" ${e.blDone?'checked':''}> Selesai ditindaklanjuti</label></div>`:''}</td><td class="r">${num(e.hm)}</td><td class="r"><button class="btn x" data-act="delpm" data-id="${esc(e.id)}">Hapus</button></td></tr>`).join('')||'<tr><td colspan="4" class="mute">Belum ada PM tercatat</td></tr>'}</tbody></table></div></div></div>
+  <div class="card"><h3>Riwayat PM</h3>${(()=>{const n=(u.pmLog||[]).filter(e=>e.backlog&&!e.blDone).length;return n?`<p class="pill s">${n} backlog terbuka</p>`:''})()}<div class="scroll"><table class="stack"><thead><tr><th>Tanggal</th><th>PM</th><th class="r">HM</th><th>Catatan &amp; backlog</th><th></th></tr></thead><tbody>${[...(u.pmLog||[])].sort((a,b)=>(+b.hm||0)-(+a.hm||0)||(a.date<b.date?1:-1)).map(e=>pmRow(u,e,B,plan)).join('')||'<tr><td colspan="5" class="mute">Belum ada PM tercatat</td></tr>'}</tbody></table></div></div>
+  <div class="card"><h3>Riwayat hourmeter</h3><div class="scroll"><table><thead><tr><th>Tanggal</th><th class="r">HM</th><th class="r">+Jam</th><th></th></tr></thead><tbody>${hl.map((e,i)=>{const p=hl[i+1];return`<tr><td>${fd(pd(e.date))}</td><td class="r">${num(e.hm)}</td><td class="r">${p?'+'+num(e.hm-p.hm):'—'}</td><td class="r"><button class="btn x" data-act="delhm" data-id="${esc(e.id)}" aria-label="Hapus">Hapus</button></td></tr>`}).join('')||'<tr><td colspan="4" class="mute">Belum ada data</td></tr>'}</tbody></table></div></div>
   <details class="card" ${plan?'':'open'}><summary>Data unit</summary><div class="form" style="margin-top:12px">
   <label>Model<input id="f-${B}model" data-bind="${B}model" value="${esc(u.model)}"></label>
   <label>Serial No<input id="f-${B}sn" data-bind="${B}sn" value="${esc(u.sn)}"></label>
@@ -382,12 +384,15 @@ main.addEventListener('submit',e=>{
     else if(bad){S.msg={hm:`Tidak konsisten dengan catatan ${fd(pd(bad.date))} (${num(bad.hm)} jam). Hourmeter tidak boleh mundur.`,hmE:1}}
     else{u.hmLog=(u.hmLog||[]).filter(x=>x.date!==date);u.hmLog.push({id:uid(),date,hm});persist('units',u.id);S.msg={hm:`Tersimpan: ${num(hm)} jam pada ${fd(pd(date))}.`}}
   }else{
-    const slot=+fdata.get('slot'),plan=S.plans[u.planId],L=plan&&slot?levelsAt(plan,slot):null,it=L&&{name:L.name,cost:costOf(L.levels)},dup=(u.pmLog||[]).some(e=>+e.slot===slot);
-    if(!it||!date||!(hm>=0)){S.msg={pm:'Pilih PM, tanggal dan HM aktual.',pmE:1}}
-    else if(dup){S.msg={pm:`${it.name} slot ${num(slot)} sudah tercatat.`,pmE:1}}
-    else{(u.pmLog||(u.pmLog=[])).push({id:uid(),date,hm,slot,name:it.name,cost:it.cost,note,backlog,blDone:false});
+    const plan=S.plans[u.planId],name=normPm(fdata.get('pm'));
+    if(!name||!date||!(hm>=0)){S.msg={pm:'Isi jenis PM, tanggal dan HM aktual.',pmE:1}}
+    else if(f.dataset.form==='pmedit'){
+      const e2=(u.pmLog||[]).find(x=>x.id===f.dataset.pid);
+      if(e2){Object.assign(e2,{name,date,hm,cost:pmCost(plan,name),note,backlog,blDone:!!fdata.get('blDone')});delete e2.slot;persist('units',u.id)}
+      S.editPm=null;S.msg={pm:`Riwayat ${name} diperbarui.`};
+    }else{(u.pmLog||(u.pmLog=[])).push({id:uid(),date,hm,name,cost:pmCost(plan,name),note,backlog,blDone:false});
       if(!(u.hmLog||[]).some(x=>x.date===date)&&!unitStat(u).log.find(x=>(x.date<date&&+x.hm>hm)||(x.date>date&&+x.hm<hm)))(u.hmLog||(u.hmLog=[])).push({id:uid(),date,hm});
-      persist('units',u.id);S.lastSlot=null;S.msg={pm:`${it.name} slot ${num(slot)} dicatat selesai.`}}
+      persist('units',u.id);S.msg={pm:`${name} @ ${num(hm)} jam dicatat selesai.`}}
   }
   render();
 });
@@ -399,9 +404,11 @@ const A={
   tog:b=>{const k=b.dataset.k;S.open.has(k)?S.open.delete(k):S.open.add(k)},
   sample:()=>{const d=sampleData();for(const k of ['plans','units'])for(const [id,o] of Object.entries(d[k])){if(!S[k][id]){S[k][id]=o;persist(k,id)}}},
   newunit:()=>{const u={id:uid(),code:'UNIT-'+(units().length+1),type:'Excavator',model:'',sn:'',planId:plans()[0]?.id||'',rate:0,hmLog:[],pmLog:[]};S.units[u.id]=u;S.unit=u.id;S.view='unit';persist('units',u.id)},
-  selunit:b=>{S.unit=b.dataset.id;S.msg={}},
+  selunit:b=>{S.unit=b.dataset.id;S.msg={};S.editPm=null},
   delunit:b=>{if(!arm(b))return 0;delete S.units[S.unit];persist('units',S.unit);S.unit=null},
   delhm:b=>{if(!arm(b))return 0;const u=S.units[S.unit];u.hmLog=u.hmLog.filter(x=>x.id!==b.dataset.id);persist('units',u.id)},
+  editpm:b=>{S.editPm=b.dataset.id},
+  canceledit:()=>{S.editPm=null},
   delpm:b=>{if(!arm(b))return 0;const u=S.units[S.unit];u.pmLog=u.pmLog.filter(x=>x.id!==b.dataset.id);persist('units',u.id)},
   newplan:()=>{const p={id:uid(),name:'Paket PM baru',cumulative:true,levels:[{id:uid(),interval:250,activities:[]}]};S.plans[p.id]=p;S.plan=p.id;S.view='paket';persist('plans',p.id)},
   selplan:b=>{S.plan=b.dataset.id},
