@@ -177,14 +177,14 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const gcd=(a,b)=>b?gcd(b,a%b):a;
 
 let _fu=null;try{const v=JSON.parse(localStorage.getItem('vfm-fu')||'null');if(Array.isArray(v))_fu=new Set(v)}catch(e){}
-const S={plans:{},units:{},view:'jadwal',unit:null,plan:null,hz:90,open:new Set(),exp:new Set(),fo:new Set(['hm']),mode:'loading',fu:_fu,msg:{}};
+const S={plans:{},units:{},cparts:{},view:'jadwal',unit:null,plan:null,hz:90,open:new Set(),exp:new Set(),fo:new Set(['hm']),mode:'loading',fu:_fu,msg:{}};
 let db=null;const timers={},busy={},dirty=new Set();
 try{const h=location.hash.slice(1);if(['jadwal','unit','paket','transfer'].includes(h))S.view=h}catch(e){}
 
 /* ---------- penyimpanan ---------- */
 function status(t,err){const e=$('#st');e.textContent=t;e.className=err?'err':''}
 function persist(kind,id){
-  if(S.mode!=='db'){try{localStorage.setItem('pm-app-v1',JSON.stringify({plans:S.plans,units:S.units}));status('Mode lokal · tersimpan di browser ini')}catch(e){status('Tidak bisa menyimpan di browser ini',1)}return}
+  if(S.mode!=='db'){try{localStorage.setItem('pm-app-v1',JSON.stringify({plans:S.plans,units:S.units,cparts:S.cparts}));status('Mode lokal · tersimpan di browser ini')}catch(e){status('Tidak bisa menyimpan di browser ini',1)}return}
   const k=kind+'/'+id;dirty.add(k);status('Menyimpan…');
   clearTimeout(timers[k]);timers[k]=setTimeout(()=>{timers[k]=null;flush(k)},500);
 }
@@ -203,10 +203,11 @@ async function boot(){
   render();
   let local=null;try{local=JSON.parse(localStorage.getItem('pm-app-v1')||'null')}catch(e){}
   try{db=typeof claude!=='undefined'&&claude.use?await claude.use('db'):null}catch(e){db=null}
-  if(!db){S.mode='local';if(local){S.plans=local.plans||{};S.units=local.units||{}}status('Mode lokal · data disimpan di browser ini');render();catLoad();return}
+  if(!db){S.mode='local';if(local){S.plans=local.plans||{};S.units=local.units||{};S.cparts=local.cparts||{}}status('Mode lokal · data disimpan di browser ini');render();catLoad();return}
   S.mode='db';let ok=0;
   const t=setTimeout(()=>{if(ok<2)status('Data belum bisa dijangkau — mungkin sedang offline',1)},10000);
   catLoad();
+  db.collection('cparts').get().then(sn=>{const m={};for(const d of sn.docs)m[d.id]={...structuredClone(d.data()),id:d.id};for(const k of dirty){const [kk,id]=k.split('/');if(kk==='cparts'&&S.cparts[id])m[id]=S.cparts[id]}S.cparts=m;pnKey=null;requestRender()}).catch(()=>{});
   for(const kind of ['plans','units']){
     let first=true;
     db.collection(kind).onSnapshot(snap=>{
@@ -529,18 +530,31 @@ function ctxIdx(){
   const low=CAT.models.map(x=>x.toLowerCase());return new Set(ms.map(m=>low.indexOf(clean(m).toLowerCase())).filter(i=>i>=0));
 }
 function updatePnList(){
-  const el=$('#pncat');if(!CAT){if(pnKey!=='none'){el.innerHTML='';pnKey='none'}return}
+  const el=$('#pncat'),cp=Object.values(S.cparts||{});
   if(S.view!=='unit'&&S.view!=='paket')return;
-  const idx=ctxIdx(),key=[...idx].sort().join(',')+'|'+CAT.rows.length;if(key===pnKey)return;pnKey=key;
-  const seen=new Map();for(const r of CAT.rows){if(idx.size&&!idx.has(r.m))continue;if(!seen.has(r.pn))seen.set(r.pn,r)}
-  el.innerHTML=[...seen.values()].map(r=>`<option value="${esc(r.pn)}">${esc(r.n||CAT.groups[r.g])}${idx.size?'':' · '+esc(CAT.models[r.m])}</option>`).join('');
+  if(!CAT&&!cp.length){if(pnKey!=='none'){el.innerHTML='';pnKey='none'}return}
+  const idx=ctxIdx(),key=[...idx].sort().join(',')+'|'+(CAT?CAT.rows.length:0)+'|'+cp.length;if(key===pnKey)return;pnKey=key;
+  const seen=new Map();for(const c of cp)seen.set(PK(c.pn),`<option value="${esc(c.pn)}">${esc(c.n)} · tambahan</option>`);
+  if(CAT)for(const r of CAT.rows){if(idx.size&&!idx.has(r.m))continue;const k=PK(r.pn);if(!seen.has(k))seen.set(k,`<option value="${esc(r.pn)}">${esc(r.n||CAT.groups[r.g])}${idx.size?'':' · '+esc(CAT.models[r.m])}</option>`)}
+  el.innerHTML=[...seen.values()].join('');
 }
+const ckey=pn=>'p_'+PK(pn).replace(/[^A-Za-z0-9_\-.~:@+]/g,'_');
+function ctxModels(){if(S.view==='unit'&&S.units[S.unit])return[S.units[S.unit].model].filter(Boolean);if(S.view==='paket'&&S.plans[S.plan])return[...new Set(units().filter(u=>u.planId===S.plan).map(u=>u.model).filter(Boolean))];return[]}
 function catFill(path,val){
-  if(!CAT||!path.endsWith('.pn'))return;const rs=CAT.by.get(PK(val));if(!rs)return;
-  const idx=ctxIdx(),r=rs.find(x=>idx.has(x.m)&&x.n)||rs.find(x=>idx.has(x.m))||rs.find(x=>x.n)||rs[0],b=path.slice(0,-3);
-  if(r.n)setPath(b+'.name',r.n);else if(!String(getPath(b+'.name')||'').trim())setPath(b+'.name',CAT.groups[r.g]||'');
-  const rp2=rs.find(x=>idx.has(x.m)&&x.p)||rs.find(x=>x.p);if(rp2)setPath(b+'.price',rp2.p);
-  if(r.u&&(!getPath(b+'.unit')||getPath(b+'.unit')==='pcs'))setPath(b+'.unit',r.u);
+  if(!path.endsWith('.pn')||!clean(val))return;const c=S.cparts[ckey(val)],rs=CAT?CAT.by.get(PK(val)):null;if(!c&&!rs)return;
+  const idx=ctxIdx(),r=rs?(rs.find(x=>idx.has(x.m)&&x.n)||rs.find(x=>idx.has(x.m))||rs.find(x=>x.n)||rs[0]):null,b=path.slice(0,-3);
+  const nm=(c&&c.n)||(r&&r.n);if(nm)setPath(b+'.name',nm);else if(r&&!String(getPath(b+'.name')||'').trim())setPath(b+'.name',CAT.groups[r.g]||'');
+  const rp2=rs&&(rs.find(x=>idx.has(x.m)&&x.p)||rs.find(x=>x.p)),pr=(c&&+c.p)||(rp2&&rp2.p);if(pr)setPath(b+'.price',pr);
+  const un=(c&&c.u)||(r&&r.u);if(un&&(!getPath(b+'.unit')||getPath(b+'.unit')==='pcs'))setPath(b+'.unit',un);
+}
+function learnPart(path){
+  const m=/^(.*)\.(pn|name|price|unit)$/.exec(path);if(!m)return;const x=getPath(m[1]);if(!x||typeof x!=='object')return;
+  const pn=clean(x.pn),n=clean(x.name);if(!pn||!n)return;
+  const k=ckey(pn),c=S.cparts[k],rs=CAT?CAT.by.get(PK(pn)):null,p=+x.price||0,u=clean(x.unit)||'pcs';
+  if(!c&&rs&&rs.some(r=>r.n)&&(rs.some(r=>r.p)||!p))return;
+  if(c&&c.n===n&&+c.p===p&&c.u===u)return;
+  S.cparts[k]={id:k,pn,n,p,u,m:ctxModels().join(', ')||(c&&c.m)||'',updated:new Date().toISOString()};
+  persist('cparts',k);pnKey=null;S.learned=pn;
 }
 function catResults(){
   const el=$('#catres');if(!el||!CAT)return;
@@ -548,6 +562,10 @@ function catResults(){
   for(const r of CAT.rows){if(mi>=0&&r.m!==mi)continue;if(q&&!r.pn.toUpperCase().includes(q)&&!CAT.groups[r.g].toUpperCase().includes(q)&&!r.n.toUpperCase().includes(q))continue;total++;if(out.length<200)out.push(r)}
   const hasN=CAT.rows.some(r=>r.n),hasP=CAT.rows.some(r=>r.p);
   el.innerHTML=`<p class="note">${num(total)} baris cocok${total>200?' · menampilkan 200 pertama':''}</p><div class="scroll"><table class="stack"><thead><tr><th>Part number</th>${hasN?'<th>Name</th>':''}<th>Model</th><th>Arrangement</th><th>Grup</th>${hasP?'<th class="r">Harga</th>':''}</tr></thead><tbody>${out.map(r=>`<tr><td><b>${esc(r.pn)}</b></td>${hasN?`<td>${esc(r.n)}</td>`:''}<td>${esc(CAT.models[r.m])}</td><td>${esc(CAT.arrs[r.a])}</td><td>${esc(CAT.groups[r.g])}</td>${hasP?`<td class="r">${r.p?rp(r.p):'—'}</td>`:''}</tr>`).join('')}</tbody></table></div>`;
+}
+function custCard(){
+  const cp=Object.values(S.cparts||{}).sort((a,b)=>String(b.updated||'').localeCompare(String(a.updated||'')));
+  return`<div class="card"><h3>Part tambahan dari input (${cp.length})</h3><p class="note">Part number yang belum ada di referensi CSV otomatis tersimpan di sini saat Anda mengisi part number + Name (dan harga) di Paket Service atau Catat Service. Berikutnya cukup ketik part number-nya, Name dan harga langsung terisi.</p>${cp.length?`<div class="scroll"><table class="stack" style="margin-top:8px"><thead><tr><th>Part number</th><th>Name</th><th class="r">Harga</th><th>Satuan</th><th>Model</th><th></th></tr></thead><tbody>${cp.map(c=>`<tr><td><b>${esc(c.pn)}</b></td><td>${esc(c.n)}</td><td class="r">${c.p?rp(c.p):'—'}</td><td>${esc(c.u)}</td><td>${esc(c.m||'—')}</td><td class="r"><button class="btn x" data-act="cpdel" data-id="${esc(c.id)}">Hapus</button></td></tr>`).join('')}</tbody></table></div>`:'<p class="mute" style="margin-top:8px">Belum ada part tambahan.</p>'}</div>`;
 }
 function vTransfer(){
   const im=S.imp;
@@ -557,11 +575,12 @@ function vTransfer(){
   <p class="note">Kolom dikenali: ${im.cols.map(esc).join(', ')} · ${num(im.c.rows.length)} baris setelah duplikat dibuang.</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">${im.saving?`<p class="msg" id="impst">Menyimpan… ${esc(im.saving)}</p>`:`<button class="btn" data-act="impsave" data-m="replace">${CAT?'Ganti semua referensi':'Simpan ke apps'}</button>${CAT?'<button class="btn g" data-act="impsave" data-m="add">Tambahkan ke referensi yang ada</button>':''}<button class="btn x" data-act="impcancel">Batal</button>`}</div>`:''}
   ${S.catMsg?`<p class="msg">${esc(S.catMsg)}</p>`:''}</div>`;
-  if(!S.catLoaded)return up+'<div class="card"><p class="mute">Memuat referensi part…</p></div>';
-  if(!CAT)return up+`<div class="card"><h3>Referensi part</h3><p class="mute">${esc(S.catErr||'Belum ada referensi part. Unggah file CSV di atas.')}</p></div>`;
+  const up2=up+custCard();
+  if(!S.catLoaded)return up2+'<div class="card"><p class="mute">Memuat referensi part…</p></div>';
+  if(!CAT)return up2+`<div class="card"><h3>Referensi part</h3><p class="mute">${esc(S.catErr||'Belum ada referensi part. Unggah file CSV di atas.')}</p></div>`;
   const ms=CAT.models.map((m,i)=>({m,i})).filter(x=>x.m).sort((a,b)=>a.m.localeCompare(b.m,'id',{numeric:true}));
   setTimeout(catResults,0);
-  return up+`<div class="card"><div class="row2"><h3>Referensi part tersimpan</h3><button class="btn x" data-act="catdel">Hapus semua referensi</button></div>
+  return up2+`<div class="card"><div class="row2"><h3>Referensi part tersimpan</h3><button class="btn x" data-act="catdel">Hapus semua referensi</button></div>
   ${CAT.rows.some(r=>r.n)?'':'<p class="msg e">Referensi yang tersimpan belum punya kolom Name, jadi kolom Name terisi nama grup. Unggah ulang file CSV yang berisi kolom Name, lalu pilih <b>Ganti semua referensi</b>.</p>'}<p class="note">${num(CAT.rows.length)} baris · ${num(CAT.by.size)} part number · ${num(ms.length)} model${CAT.src?' · sumber: '+esc(CAT.src):''}${CAT.updated?' · '+fd(new Date(CAT.updated)):''}</p>
   <div class="form" style="margin:12px 0"><label>Cari part number / Name / grup<input id="catq" value="${esc(S.catQ||'')}" placeholder="mis. 299013892 atau Hydraulic" autocomplete="off"></label><label>Model<select id="catm"><option value="">Semua model</option>${ms.map(x=>`<option value="${x.i}" ${String(S.catM)===String(x.i)?'selected':''}>${esc(x.m)}</option>`).join('')}</select></label></div>
   <div id="catres"></div></div>`;
@@ -601,7 +620,7 @@ main.addEventListener('change',e=>{
   const p=t.dataset.bind;if(!p)return;
   let v=t.dataset.t==='b'?t.checked:t.dataset.t==='n'?(t.value===''?0:+t.value):t.value;
   if(p.endsWith('.interval')){v=Math.round(v);if(!(v>0)){render();return}}
-  setPath(p,v);if(p.endsWith('.planId'))S.draft=null;try{catFill(p,v)}catch(_){}if(ptr)pendRender=true;else render();
+  setPath(p,v);if(p.endsWith('.planId'))S.draft=null;try{catFill(p,v)}catch(_){}try{learnPart(p)}catch(_){}if(ptr)pendRender=true;else render();
 });
 let ptr=false,pendRender=false;
 document.addEventListener('pointerdown',()=>{ptr=true},true);
@@ -667,6 +686,7 @@ const A={
   schreset:()=>{const u=S.units[S.unit];u.sch=null;S.schDraft=null;persist('units',u.id)},
   fuall:()=>{S.fu=null;S.fuOpen=true;saveFu()},
   funone:()=>{S.fu=new Set();S.fuOpen=true;saveFu()},
+  cpdel:b=>{if(!arm(b))return 0;delete S.cparts[b.dataset.id];persist('cparts',b.dataset.id);pnKey=null},
   tgsvc:()=>{S.svcOpen=!S.svcOpen;if(S.svcOpen)S.draft=null},
   dpick:b=>{const d=S[b.dataset.d],u=S.units[d.unit],pl=u&&S.plans[u.planId];if(!pl)return;d.name='Service '+b.dataset.iv;d.activities=fromPlan(pl,d.name);d.activities.forEach(a=>S.exp.add(a.id))},
   fold:b=>{const f=b.dataset.f;S.fo.has(f)?S.fo.delete(f):S.fo.add(f)},
