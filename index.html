@@ -96,7 +96,7 @@ tr.det>td{background:var(--yt);padding:4px 10px 16px}
 .lvh label{width:150px}
 .tot{font-size:15px;text-align:right}.tot b{font-size:18px}
 .act{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:12px;background:var(--soft)}
-.acth{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}.acth>input{flex:1 1 200px;width:auto}.act .parts{margin-top:8px}.hmh{margin-top:8px;border-top:1px solid var(--line);padding-top:10px}.hmh>summary{font:600 16px Barlow,sans-serif;color:var(--amb)}.hmh table{margin-top:8px}.dsec{margin-top:16px;border-top:1px solid var(--line);padding-top:8px}.lh{background:var(--card);border-radius:8px;margin:4px 0}@media(min-width:601px){.lh th,.lh td{padding:6px 10px;font-size:14px}}.foot{text-align:center;font-size:13px;color:var(--mute);padding:8px 16px 28px}.pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}.chip{font:600 15px Barlow,sans-serif;min-height:44px;padding:4px 12px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;text-align:left;line-height:1.2}.chip small{display:block;font-weight:500;color:var(--mute);font-size:13px}.chip.on{border-color:var(--y);background:var(--yt)}@media(min-width:760px){.w2{grid-column:span 2}}.plnk{vertical-align:middle;margin:4px 0 4px 4px}.lnk{font:inherit;color:var(--amb);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-weight:600}.lnk:hover{color:var(--ink)}.rh{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap}.addf{border:2px solid var(--y);border-radius:12px;padding:16px;margin:14px 0;background:var(--card)}.fold{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:0;color:var(--ink);cursor:pointer;text-align:left;min-height:44px;flex-wrap:wrap}.fold .arw{display:inline-block;width:14px;flex:none;font-size:12px;line-height:1;color:var(--ink);transition:transform .15s}.fold .arw.on{transform:rotate(90deg)}.fold h3{font-size:24px;margin:0}.fold small{font-size:14px}.fold.in{width:auto}.rh~.msg:empty{display:none}.fold+datalist+.msg:empty{display:none}.tg{font-size:20px;min-width:40px;color:var(--ink)}.cnt{white-space:nowrap}.acth input{font-weight:600}.acth span{white-space:nowrap;font-weight:600}
+.acth{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center}.acth>input{flex:1 1 200px;width:auto}.act .parts{margin-top:8px}.hmh{margin-top:8px;border-top:1px solid var(--line);padding-top:10px}.hmh>summary{font:600 16px Barlow,sans-serif;color:var(--amb)}.hmh table{margin-top:8px}.dsec{margin-top:16px;border-top:1px solid var(--line);padding-top:8px}.lh{background:var(--card);border-radius:8px;margin:4px 0}@media(min-width:601px){.lh th,.lh td{padding:6px 10px;font-size:14px}}.foot{text-align:center;font-size:13px;color:var(--mute);padding:8px 16px 28px}.pick{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}.chip{font:600 15px Barlow,sans-serif;min-height:44px;padding:4px 12px;border-radius:8px;border:1px solid var(--line);background:var(--soft);color:var(--ink);cursor:pointer;text-align:left;line-height:1.2}.chip small{display:block;font-weight:500;color:var(--mute);font-size:13px}.chip.on{border-color:var(--y);background:var(--yt)}@media(min-width:760px){.w2{grid-column:span 2}}.plnk{vertical-align:middle;margin:4px 0 4px 4px}.lnk{font:inherit;color:var(--amb);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;font-weight:600}.lnk:hover{color:var(--ink)}.schc{background:var(--soft);border-radius:10px;padding:12px 14px;margin:10px 0 6px}.rh{display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap}.addf{border:2px solid var(--y);border-radius:12px;padding:16px;margin:14px 0;background:var(--card)}.fold{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:0;color:var(--ink);cursor:pointer;text-align:left;min-height:44px;flex-wrap:wrap}.fold .arw{display:inline-block;width:14px;flex:none;font-size:12px;line-height:1;color:var(--ink);transition:transform .15s}.fold .arw.on{transform:rotate(90deg)}.fold h3{font-size:24px;margin:0}.fold small{font-size:14px}.fold.in{width:auto}.rh~.msg:empty{display:none}.fold+datalist+.msg:empty{display:none}.tg{font-size:20px;min-width:40px;color:var(--ink)}.cnt{white-space:nowrap}.acth input{font-weight:600}.acth span{white-space:nowrap;font-weight:600}
 .parts td{padding:4px}.parts input{min-height:40px}.parts th{padding:4px}
 .parts td.r{padding-top:12px}
 .empty{text-align:center;padding:48px 16px}
@@ -245,15 +245,19 @@ function unitStat(u){
   if(!rate){rate=8;src='asumsi, isi minimal 2 data HM'}
   return{log,last,hm:+last.hm,date:pd(last.date),rate,src};
 }
+function schStart(u,plan){const s=u.sch;if(!s||!(+s.iv>0)||!(+s.hm>=0)||!plan||!(plan.levels||[]).some(l=>+l.interval===+s.iv))return null;return{iv:+s.iv,hm:+s.hm,pmAt:+s.pmAt||0}}
+function autoNext(u){const sv=u.sch;u.sch=null;const n=schedule(u,{count:1})[0];u.sch=sv;return n}
 function schedule(u,{maxDays=null,count=null}={}){
   const plan=S.plans[u.planId];if(!plan)return[];
   const st=unitStat(u);if(!st.last)return[];
   const b=baseOf(plan);if(!b)return[];
-  const pmh=(u.pmLog||[]).map(e=>+e.hm).filter(x=>x>=0);
-  let k=pmh.length?Math.round(Math.max(...pmh)/b)+1:Math.floor(st.hm/b)+1;
+  const sc=schStart(u,plan),pmh=(u.pmLog||[]).map(e=>+e.hm).filter(x=>x>=0);
+  let k,off=0;
+  if(sc){const nw=pmh.filter(x=>x>(+sc.pmAt||0));k=nw.length?Math.max(0,Math.round((Math.max(...nw)-sc.hm)/b)+1):0;off=sc.iv-sc.hm}
+  else k=pmh.length?Math.round(Math.max(...pmh)/b)+1:Math.floor(st.hm/b)+1;
   const out=[],t0=today();
   for(let i=0;i<500;i++,k++){
-    const h=k*b,L=levelsAt(plan,h);if(!L)continue;
+    const h=sc?sc.hm+k*b:k*b,L=levelsAt(plan,h+off);if(!L)continue;
     const date=new Date(+st.date+Math.round((h-st.hm)/st.rate)*DAY);
     const it={key:u.id+':'+h,unit:u,h,name:L.name,levels:L.levels,cost:costOf(L.levels),date,remain:h-st.hm,late:h<=st.hm,missed:0};
     if(it.late&&out.length&&out[out.length-1].late){it.missed=out[out.length-1].missed+1;out.pop()}
@@ -380,6 +384,14 @@ function syncHm(u){
   return ch;
 }
 const setSvcHm=(u,oldDate,date,hm)=>{for(const e of (u.pmLog||[]))if(e.date===oldDate){e.date=date;e.hm=hm}};
+function schCtl(u,plan,st){
+  if(!plan||!st.last)return'';const ls=[...(plan.levels||[])].filter(l=>+l.interval>0).sort((a,b)=>a.interval-b.interval);if(!ls.length)return'';
+  const sc=schStart(u,plan),an=autoNext(u),dr=S.schDraft&&S.schDraft.unit===u.id?S.schDraft:{unit:u.id,iv:sc?String(sc.iv):'',hm:sc?sc.hm:(an?an.h:'')};
+  return`<form class="schc" data-form="sch" data-id="${esc(u.id)}"><div class="form"><label>Mulai jadwal dari<select name="iv" id="sch-iv"><option value="" ${dr.iv===''?'selected':''}>Otomatis (ikuti urutan paket)</option>${ls.map(l=>`<option value="${esc(l.interval)}" ${String(dr.iv)===String(l.interval)?'selected':''}>Service ${esc(l.interval)}</option>`).join('')}</select></label>
+  <label>Pada HM${`<input type="number" name="hm" id="sch-hm" min="0" step="1" inputmode="numeric" value="${esc(dr.hm)}" ${dr.iv===''?'disabled':''}>`}</label>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;align-self:end"><button class="btn">Terapkan</button>${sc?'<button type="button" class="btn g" data-act="schreset">Kembali ke otomatis</button>':''}</div></div>
+  ${S.msg.sch?`<p class="msg e">${esc(S.msg.sch)}</p>`:''}<p class="note">${sc?`Jadwal diatur manual: mulai <b>Service ${sc.iv}</b> pada HM ${num(sc.hm)}, lalu berlanjut mengikuti urutan paket (tiap ${num(baseOf(plan))} jam).`:`Otomatis: jadwal dihitung dari HM Service terakhir${an?` — berikutnya ${esc(an.name)} pada HM ${num(an.h)}`:''}. Pilih level Service untuk menentukan sendiri titik awalnya.`}</p></form>`;
+}
 function unitDetail(u){
   if(syncHm(u))persist('units',u.id);
   const st=unitStat(u),plan=S.plans[u.planId],nx=schedule(u,{count:6}),n=nx[0],m=S.msg,id=esc(u.id),B='units.'+u.id+'.';
@@ -399,7 +411,7 @@ function unitDetail(u){
   <datalist id="jenis"><option>Excavator</option><option>Bulldozer</option><option>Wheel loader</option><option>Motor grader</option><option>Dump truck</option><option>Compactor</option></datalist>
   <p class="note">Kosongkan jam kerja/hari agar dihitung otomatis dari riwayat hourmeter 90 hari terakhir.</p></div></div></div>
   <div class="card">${secH('hm','Input hourmeter',st.last?'HM terakhir '+num(st.hm)+' jam · '+fd(st.date):'',S.fo.has('hm'))}<div ${S.fo.has('hm')?'':'hidden'}><form data-form="hm" data-id="${id}"><div class="form" style="margin-top:12px"><label>Tanggal<input type="date" name="date" value="${iso(today())}" required></label><label>Hourmeter (jam)<input type="number" name="hm" step="0.1" min="0" inputmode="decimal" placeholder="${st.last?num(st.hm):'mis. 4.120'}" required></label><button class="btn">Simpan HM</button></div><div class="msg ${m.hmE?'e':''}">${esc(m.hm||'')}</div></form><details class="hmh" id="hmh" ${S.hmOpen?'open':''}><summary>Riwayat hourmeter (${hl.length} data)</summary><div class="scroll"><table><thead><tr><th>Tanggal</th><th class="r">HM</th><th class="r">+Jam</th><th></th></tr></thead><tbody>${hl.map((e,i)=>{const p=hl[i+1];if(S.editHm===e.id)return`<tr class="det"><td colspan="4"><form data-form="hmedit" data-id="${id}" data-hid="${esc(e.id)}" class="form" style="padding:8px 0"><label>Tanggal<input type="date" name="date" value="${esc(e.date)}" required></label><label>Hourmeter (jam)<input type="number" name="hm" step="0.1" min="0" inputmode="decimal" value="${esc(e.hm)}" required></label><div style="display:flex;gap:8px;flex-wrap:wrap;align-self:end"><button class="btn">Simpan</button><button type="button" class="btn g" data-act="hmcancel">Batal</button></div></form></td></tr>`;const sv=(u.pmLog||[]).filter(s=>s.date===e.date);return`<tr><td>${fd(pd(e.date))}${sv.length?`<small>dari Riwayat Service: ${sv.map(s=>esc(svc(s.name))).join(', ')}</small>`:''}</td><td class="r">${num(e.hm)}${p&&+e.hm<+p.hm?'<small style="color:var(--red)">HM mundur</small>':''}</td><td class="r">${p?(e.hm-p.hm>=0?'+':'')+num(e.hm-p.hm):'—'}</td><td class="r"><button class="btn x" data-act="edithm" data-id="${esc(e.id)}">Edit</button><button class="btn x" data-act="delhm" data-id="${esc(e.id)}" aria-label="Hapus">Hapus</button></td></tr>`}).join('')||'<tr><td colspan="4" class="mute">Belum ada data</td></tr>'}</tbody></table></div></details></div></div>
-  <div class="card">${secH('jad','Jadwal Service berikutnya',n?`Berikutnya: ${esc(n.name)} · ${fd(n.date)} · ${rp(n.cost)}`:'',S.fo.has('jad'))}${plan?'':'<p class="msg e">Pilih paket Service di bagian “Data unit” di bawah.</p>'}${S.fo.has('jad')?(st.last?schedTable(nx,false):'<p class="mute">Masukkan hourmeter pertama untuk memprediksi jadwal.</p>'):''}</div>
+  <div class="card">${secH('jad','Jadwal Service berikutnya',n?`Berikutnya: ${esc(n.name)} · ${fd(n.date)} · ${rp(n.cost)}`:'',S.fo.has('jad'))}${plan?'':'<p class="msg e">Pilih paket Service di bagian “Data unit” di bawah.</p>'}${S.fo.has('jad')?schCtl(u,plan,st)+(st.last?schedTable(nx,false):'<p class="mute">Masukkan hourmeter pertama untuk memprediksi jadwal.</p>'):''}</div>
   <div class="card"><div class="rh">${secH('riw','Riwayat Service',(u.pmLog||[]).length+' catatan',S.fo.has('riw'),'in')}<button type="button" class="btn sm ${S.svcOpen?'g':''}" data-act="tgsvc" aria-expanded="${!!S.svcOpen}">${S.svcOpen?'Tutup form':'+ Tambahkan'}</button></div>${pmList(plan,'pml-'+id)}${S.svcOpen?`<form class="addf" data-form="draft" data-id="${id}"><h4>Catat Service selesai</h4><p class="note" style="margin-bottom:12px">Isi otomatis dari paket sesuai jenis Service — ubah qty, harga, atau tambah/hapus part sesuai yang benar-benar dikerjakan. Bisa juga untuk mencatat Service lama sejak awal alat dipakai.</p>${(getDraft(u,nx),draftEd('draft',u,plan))}</form>`:''}<div class="msg ${m.pmE?'e':''}">${esc(m.pm||'')}</div>${(()=>{const n=(u.pmLog||[]).filter(e=>e.backlog&&!e.blDone).length;return n?`<p class="pill s">${n} backlog terbuka</p>`:''})()}${S.fo.has('riw')?`<div class="scroll"><table class="stack"><thead><tr><th>Tanggal</th><th>Service</th><th class="r">HM</th><th>Catatan &amp; backlog</th><th></th></tr></thead><tbody>${[...(u.pmLog||[])].sort((a,b)=>(+b.hm||0)-(+a.hm||0)||(a.date<b.date?1:-1)).map(e=>pmRow(u,e,B,plan)).join('')||'<tr><td colspan="5" class="mute">Belum ada Service tercatat</td></tr>'}</tbody></table></div>`:''}</div>
   ${lifeSection(u,st,plan)}
 `;
@@ -566,6 +578,8 @@ function setPath(path,val){
 main.addEventListener('change',e=>{
   const t=e.target;if(t.id==='catfile'){impFile(t.files&&t.files[0]);return}
   if(t.id==='catm'){S.catM=t.value;catResults();return}
+  if(t.id==='sch-iv'){const u=S.units[S.unit],hm=$('#sch-hm');S.schDraft={unit:u.id,iv:t.value,hm:hm?hm.value:''};if(hm)hm.disabled=t.value==='';return}
+  if(t.id==='sch-hm'){const u=S.units[S.unit];S.schDraft={unit:u.id,iv:$('#sch-iv').value,hm:t.value};return}
   if(t.dataset.pick){const d=S[t.dataset.pick];if(!d)return;if(t.value==='__other'){d.other=true;if(/^Service \d+$/.test(normPm(d.name)))d.name=''}else if(t.value){d.other=false;const u=S.units[d.unit],pl=u&&S.plans[u.planId];d.name='Service '+t.value;d.activities=fromPlan(pl,d.name);d.activities.forEach(a=>S.exp.add(a.id))}if(ptr)pendRender=true;else render();return}
   const p=t.dataset.bind;if(!p)return;
   let v=t.dataset.t==='b'?t.checked:t.dataset.t==='n'?(t.value===''?0:+t.value):t.value;
@@ -581,6 +595,11 @@ main.addEventListener('toggle',e=>{if(e.target.id==='hmh')S.hmOpen=e.target.open
 main.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,u=S.units[f.dataset.id];if(!u)return;
   const fdata=new FormData(f),date=fdata.get('date'),hm=+fdata.get('hm'),note=String(fdata.get('note')||'').trim(),backlog=String(fdata.get('backlog')||'').trim();S.msg={};
+  if(f.dataset.form==='sch'){
+    const iv=fdata.get('iv'),hv=fdata.get('hm');S.schDraft=null;
+    if(!iv){u.sch=null}else{if(!(+hv>=0)||hv===null||hv===''){S.msg={sch:'Isi HM awal.'};render();return}const pmh=(u.pmLog||[]).map(e=>+e.hm).filter(x=>x>=0);u.sch={iv:+iv,hm:+hv,pmAt:pmh.length?Math.max(...pmh):0}}
+    persist('units',u.id);render();return;
+  }
   if(f.dataset.form==='hmedit'){
     const e=(u.hmLog||[]).find(x=>x.id===f.dataset.hid),others=(u.hmLog||[]).filter(x=>x.id!==f.dataset.hid);
     const bad=others.find(x=>(x.date<date&&+x.hm>hm)||(x.date>date&&+x.hm<hm)),dup=others.find(x=>x.date===date);
@@ -628,6 +647,7 @@ const A={
   edithm:b=>{S.editHm=b.dataset.id;S.hmOpen=true;S.msg={}},
   hmcancel:()=>{S.editHm=null},
   goplan:b=>{S.plan=b.dataset.id;S.view='paket';S.msg={};try{history.replaceState(null,'','#paket')}catch(e){}window.scrollTo({top:0})},
+  schreset:()=>{const u=S.units[S.unit];u.sch=null;S.schDraft=null;persist('units',u.id)},
   tgsvc:()=>{S.svcOpen=!S.svcOpen;if(S.svcOpen)S.draft=null},
   dpick:b=>{const d=S[b.dataset.d],u=S.units[d.unit],pl=u&&S.plans[u.planId];if(!pl)return;d.name='Service '+b.dataset.iv;d.activities=fromPlan(pl,d.name);d.activities.forEach(a=>S.exp.add(a.id))},
   fold:b=>{const f=b.dataset.f;S.fo.has(f)?S.fo.delete(f):S.fo.add(f)},
