@@ -419,11 +419,19 @@ function planEd(p){
 let CAT=null,pnKey=null;const CAT_CH=150000;
 const clean=s=>String(s??'').replace(/[\^|~\r\n\t]/g,' ').replace(/\s+/g,' ').trim();
 const PK=s=>clean(s).toUpperCase();
+function parsePrice(v){
+  let s=String(v??'').replace(/[^\d.,-]/g,'');if(!s)return 0;
+  const d=s.lastIndexOf('.'),c=s.lastIndexOf(',');
+  if(d>=0&&c>=0){const dec=d>c?'.':',';s=s.split(dec==='.'?',':'.').join('').replace(dec,'.')}
+  else if(d>=0||c>=0){const sep=d>=0?'.':',',parts=s.split(sep);
+    if(parts.length>2||(parts.length===2&&parts[1].length===3))s=parts.join('');else s=parts.join('.')}
+  const n=+s;return isFinite(n)&&n>0?Math.round(n*100)/100:0;
+}
 function makeCat(list){
   const c={models:[],arrs:[],groups:[],rows:[]},mi=new Map(),ai=new Map(),gi=new Map(),seen=new Map();
   const ix=(m,arr,v)=>{v=clean(v);if(!m.has(v)){m.set(v,arr.length);arr.push(v)}return m.get(v)};
-  for(const r of list){const pn=clean(r.pn);if(!pn)continue;const k=PK(pn)+'|'+clean(r.m)+'|'+clean(r.a)+'|'+clean(r.g),old=seen.get(k);if(old){if(clean(r.n))old.n=clean(r.n);const pp=+String(r.p||'').replace(/[^\d.]/g,'');if(pp)old.p=pp;if(clean(r.u))old.u=clean(r.u);continue}
-    const row={pn,m:ix(mi,c.models,r.m),a:ix(ai,c.arrs,r.a),g:ix(gi,c.groups,r.g),n:clean(r.n),p:+String(r.p||'').replace(/[^\d.]/g,'')||0,u:clean(r.u)};seen.set(k,row);c.rows.push(row)}
+  for(const r of list){const pn=clean(r.pn);if(!pn)continue;const k=PK(pn)+'|'+clean(r.m)+'|'+clean(r.a)+'|'+clean(r.g),old=seen.get(k);if(old){if(clean(r.n))old.n=clean(r.n);const pp=parsePrice(r.p);if(pp)old.p=pp;if(clean(r.u))old.u=clean(r.u);continue}
+    const row={pn,m:ix(mi,c.models,r.m),a:ix(ai,c.arrs,r.a),g:ix(gi,c.groups,r.g),n:clean(r.n),p:parsePrice(r.p),u:clean(r.u)};seen.set(k,row);c.rows.push(row)}
   return catIndex(c);
 }
 function catIndex(c){c.by=new Map();for(const r of c.rows){const k=PK(r.pn);let a=c.by.get(k);if(!a){a=[];c.by.set(k,a)}a.push(r)}return c}
@@ -462,11 +470,11 @@ function parseCSV(text){
   if(f||row.length){row.push(f);rows.push(row)}
   return rows.filter(r=>r.some(x=>x.trim()));
 }
-const HDR={pn:['part_number','partnumber','part_no','pn','no_part','nomor_part','part'],m:['model','unit_model','tipe'],a:['arrangement','sn','serial','sn_range'],g:['nama_grup','grup','group','group_name','kelompok'],n:['name','nama_part','part_name','nama','description','deskripsi','desc'],p:['harga','price','harga_satuan','unit_price'],u:['satuan','uom','unit']};
+const HDR={pn:['part_number','partnumber','part_no','pn','no_part','nomor_part','part'],m:['model','unit_model','tipe'],a:['arrangement','sn','serial','sn_range'],g:['nama_grup','grup','group','group_name','kelompok'],n:['name','nama_part','part_name','nama','description','deskripsi','desc'],p:['harga','price','harga_satuan','unit_price','harga_rp','harga_idr','price_idr','harga_jual','list_price'],u:['satuan','uom','unit']};
 async function impFile(file){
   if(!file)return;S.imp={busy:true,file:file.name};S.catMsg='';render();
   try{
-    const rows=parseCSV(await file.text()),hd=(rows[0]||[]).map(x=>x.trim().toLowerCase().replace(/[\s.-]+/g,'_')),col={};
+    const rows=parseCSV(await file.text()),hd=(rows[0]||[]).map(x=>x.trim().toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'')),col={};
     for(const [k,names] of Object.entries(HDR)){const i=hd.findIndex(x=>names.includes(x));if(i>=0)col[k]=i}
     if(col.pn==null){S.imp={err:`Kolom part number tidak ditemukan. Header yang terbaca: ${hd.join(', ')||'(kosong)'}`,file:file.name};render();return}
     const list=rows.slice(1).map(r=>{const o={};for(const k in col)o[k]=r[col[k]]??'';return o}).filter(o=>clean(o.pn));
@@ -499,7 +507,7 @@ function catFill(path,val){
   if(!CAT||!path.endsWith('.pn'))return;const rs=CAT.by.get(PK(val));if(!rs)return;
   const idx=ctxIdx(),r=rs.find(x=>idx.has(x.m)&&x.n)||rs.find(x=>idx.has(x.m))||rs.find(x=>x.n)||rs[0],b=path.slice(0,-3);
   if(r.n)setPath(b+'.name',r.n);else if(!String(getPath(b+'.name')||'').trim())setPath(b+'.name',CAT.groups[r.g]||'');
-  if(r.p&&!(+getPath(b+'.price')))setPath(b+'.price',r.p);
+  const rp2=rs.find(x=>idx.has(x.m)&&x.p)||rs.find(x=>x.p);if(rp2)setPath(b+'.price',rp2.p);
   if(r.u&&(!getPath(b+'.unit')||getPath(b+'.unit')==='pcs'))setPath(b+'.unit',r.u);
 }
 function catResults(){
@@ -511,7 +519,7 @@ function catResults(){
 }
 function vTransfer(){
   const im=S.imp;
-  const up=`<div class="card"><h2>Transfer part dari CSV</h2><p class="note" style="max-width:75ch">Unggah file CSV berisi daftar part. Kolom <b>part_number</b> wajib ada. Kolom lain opsional: <b>model</b>, <b>arrangement</b>, <b>nama_grup</b>, <b>Name</b>, <b>harga</b>, <b>satuan</b>. Pemisah kolom boleh titik koma (;) atau koma (,). Setelah tersimpan, kolom Part number di Paket Service dan Catat Service menampilkan saran sesuai model unit, dan kolom Name otomatis terisi sesuai referensi (harga dan satuan juga, bila ada di file).</p>
+  const up=`<div class="card"><h2>Transfer part dari CSV</h2><p class="note" style="max-width:75ch">Unggah file CSV berisi daftar part. Kolom <b>part_number</b> wajib ada. Kolom lain opsional: <b>Name</b>, <b>harga</b>, <b>model</b>, <b>arrangement</b>, <b>nama_grup</b>, <b>satuan</b>. Harga boleh ditulis 1608000, 1.608.000 atau Rp 1.608.000. Pemisah kolom boleh titik koma (;) atau koma (,). Setelah tersimpan, kolom Part number di Paket Service dan Catat Service menampilkan saran sesuai model unit, dan kolom Name serta Harga satuan otomatis terisi sesuai referensi (satuan juga, bila ada di file).</p>
   <label style="margin-top:14px;max-width:480px">File CSV<input type="file" id="catfile" accept=".csv,.txt,text/csv"></label>
   ${im?im.busy?'<p class="msg">Membaca file…</p>':im.err?`<p class="msg e">${esc(im.err)}</p>`:`<div class="stats"><div><small class="mute">File</small><div style="font-weight:600;overflow-wrap:anywhere">${esc(im.file)}</div></div><div><small class="mute">Baris terbaca</small><div class="n">${num(im.read)}</div></div><div><small class="mute">Part number unik</small><div class="n">${num(im.uniq)}</div></div><div><small class="mute">Model</small><div class="n">${num(im.c.models.filter(Boolean).length)}</div></div></div>
   <p class="note">Kolom dikenali: ${im.cols.map(esc).join(', ')} · ${num(im.c.rows.length)} baris setelah duplikat dibuang.</p>
