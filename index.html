@@ -248,7 +248,7 @@ const myCo=()=>(SESS&&SESS.company)||'',isAdm=()=>role()==='admin';
 const comps=()=>((S.config.users||{}).companies||[]);
 const coName=id=>(comps().find(c=>c.id===id)||{}).name||'';
 const visU=u=>!SESS||isAdm()||(!!u&&u.companyId===myCo());
-const visP=p=>!SESS||isAdm()||(!!p&&(!p.companyId||p.companyId===myCo()));
+const visP=p=>!SESS||isAdm()||(!!p&&(role()==='co'?Object.values(S.units).some(u=>visU(u)&&u.planId===p.id):(!p.companyId||p.companyId===myCo())));
 const canEditPlan=p=>can('planEdit')&&!!p&&(isAdm()||p.companyId===myCo());
 const units=()=>Object.values(S.units).filter(visU).sort((a,b)=>String(a.code).localeCompare(String(b.code),'id',{numeric:true}));
 const plans=()=>Object.values(S.plans).filter(visP).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
