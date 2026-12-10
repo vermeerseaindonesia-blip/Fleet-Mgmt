@@ -191,7 +191,7 @@ let _hz=90;try{const v=+localStorage.getItem('vfm-hz');if(HZ.some(x=>x[0]===v))_
 const ROLES={admin:'Admin',cm:'Customer Manager',co:'Customer Operation'};
 const PERM={admin:{cph:1,transfer:1,unitEdit:1,planEdit:1,planIO:1,editAll:1,users:1,sample:1},cm:{unitEdit:1,planEdit:1,planIO:1,editAll:1},co:{}};
 let SESS=null;try{SESS=JSON.parse(sessionStorage.getItem('vfm-sess')||'null')}catch(e){}
-const role=()=>SESS&&SESS.role,can=p=>!!(PERM[role()]||{})[p],byMe=()=>({role:role()||'',name:(SESS&&SESS.name)||''});
+const role=()=>SESS&&SESS.role,can=p=>!!(PERM[role()]||{})[p],byMe=()=>({role:role()||'',name:(SESS&&SESS.name)||'',uid:(SESS&&SESS.uid)||''});
 const canRec=r=>can('editAll')||!!(r&&r.by&&r.by.role==='co');
 const ownerTxt=r=>r&&r.by&&r.by.role?`${ROLES[r.by.role]||r.by.role}${r.by.name?' · '+r.by.name:''}`:'Admin / Customer Manager';
 async function hashPin(pin){const t='vfm:'+pin;try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(t));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let x=2166136261;for(const c of t){x^=c.charCodeAt(0);x=Math.imul(x,16777619)}return'f'+(x>>>0).toString(16)}}
@@ -793,59 +793,82 @@ function recCard(){
   return`<div class="card reccard"><h2>Simpan kode pemulihan Admin</h2><p>Kode ini dipakai untuk mereset PIN Admin jika lupa. Kode hanya ditampilkan <b>sekali</b>. Tulis di tempat aman atau simpan di pengelola kata sandi.</p><div class="rcode">${esc(S.showRec)}</div><div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn g sm" data-act="reccopy">Salin kode</button><button type="button" class="btn" data-act="recok">Saya sudah menyimpan kode ini</button></div></div>`;
 }
 const pw=(name,ac,extra='')=>`<span class="pw"><input name="${name}" type="password" inputmode="numeric" autocomplete="${ac}" ${extra}><button type="button" class="eye" data-act="eye" aria-label="Tampilkan PIN" aria-pressed="false">Lihat</button></span>`;
+const accs=()=>((S.config.users||{}).accounts||[]);
+const normU=s=>String(s||'').trim().toLowerCase();
+function syncSess(){
+  if(!SESS)return;
+  if(SESS.uid==='master'){if(!((S.config.users||{}).pins||{}).admin){SESS=null}else{SESS.role='admin';SESS.company=''}return}
+  const a=accs().find(x=>x.id===SESS.uid);
+  if(!a||a.off||!SESS.uid){SESS=null;try{sessionStorage.removeItem('vfm-sess')}catch(e){}return}
+  SESS.role=a.role;SESS.company=a.role==='admin'?'':a.company;SESS.name=a.name||a.user;
+}
 function vLogin(){
   const cfg=S.config.users||{},pins=cfg.pins||{},m=S.lmsg||'';
-  if(!pins.admin)return`<div class="card login"><h2>Atur PIN Admin</h2><p class="note">Pertama kali dipakai: buat PIN untuk Admin. Admin nanti menambahkan perusahaan dan mengatur PIN Customer Manager / Customer Operation tiap perusahaan di menu Pengguna.</p><form data-form="setup" class="lform"><label>Nama Admin<input name="name" autocomplete="name" placeholder="mis. Budi"></label><label>PIN baru (min. 4 karakter)${pw('pin','new-password','required minlength="4"')}</label><label>Ulangi PIN${pw('pin2','new-password','required minlength="4"')}</label><button class="btn">Simpan &amp; masuk</button></form><p class="msg e">${esc(m)}</p></div>`;
-  if(S.forgot)return`<div class="card login"><h2>Pulihkan akses Admin</h2><p class="note">Masukkan <b>kode pemulihan</b> yang ditampilkan saat PIN Admin dibuat (format XXXX-XXXX-XXXX), lalu buat PIN Admin baru.</p><form data-form="recover" class="lform"><label>Kode pemulihan<input name="code" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX" required></label><label>PIN Admin baru (min. 4 karakter)${pw('pin','new-password','required minlength="4"')}</label><label>Ulangi PIN${pw('pin2','new-password','required minlength="4"')}</label><button class="btn">Reset PIN Admin</button></form><p class="msg e">${esc(m)}</p><button type="button" class="lnk" data-act="forgot">← Kembali ke halaman masuk</button></div>`;
-  const r=S.lrole||'admin',cs=comps();
-  return`<div class="card login"><h2>Masuk</h2><p class="note">Pilih peran${r==='admin'?'':' dan perusahaan'} Anda, lalu masukkan PIN.</p><form data-form="login" class="lform"><label>Peran<select name="role" id="lrole">${Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${r===k?'selected':''}>${v}</option>`).join('')}</select></label>
-  ${r==='admin'?'':cs.length?`<label>Perusahaan<select name="company" required>${cs.map(c=>`<option value="${esc(c.id)}" ${S.lco===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`:'<p class="msg e">Belum ada perusahaan terdaftar. Hubungi Admin.</p>'}
-  <label>Nama (opsional)<input name="name" autocomplete="name" placeholder="Nama Anda — dicatat di data yang Anda input"></label><label>PIN${pw('pin','current-password','required')}</label><button class="btn">Masuk</button></form><p class="msg e">${esc(m)}</p><div class="forg"><button type="button" class="lnk" data-act="forgot">Lupa PIN Admin?</button><p class="note">Lupa PIN Customer Manager atau Customer Operation? Minta Admin mengatur PIN baru di menu Pengguna.</p></div></div>`;
+  if(!pins.admin)return`<div class="card login"><h2>Atur Admin utama</h2><p class="note">Pertama kali dipakai: buat PIN untuk Admin utama. Nama pengguna Admin utama adalah <b>admin</b>. Setelah itu buat akun untuk setiap pengguna di menu Pengguna.</p><form data-form="setup" class="lform"><label>Nama Anda<input name="name" autocomplete="name" placeholder="mis. Budi"></label><label>PIN baru (min. 4 karakter)${pw('pin','new-password','required minlength="4"')}</label><label>Ulangi PIN${pw('pin2','new-password','required minlength="4"')}</label><button class="btn">Simpan &amp; masuk</button></form><p class="msg e">${esc(m)}</p></div>`;
+  if(S.forgot)return`<div class="card login"><h2>Pulihkan Admin utama</h2><p class="note">Masukkan <b>kode pemulihan</b> (format XXXX-XXXX-XXXX), lalu buat PIN baru untuk Admin utama (nama pengguna <b>admin</b>).</p><form data-form="recover" class="lform"><label>Kode pemulihan<input name="code" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX" required></label><label>PIN baru (min. 4 karakter)${pw('pin','new-password','required minlength="4"')}</label><label>Ulangi PIN${pw('pin2','new-password','required minlength="4"')}</label><button class="btn">Reset PIN Admin utama</button></form><p class="msg e">${esc(m)}</p><button type="button" class="lnk" data-act="forgot">← Kembali ke halaman masuk</button></div>`;
+  return`<div class="card login"><h2>Masuk</h2><p class="note">Masukkan nama pengguna dan PIN yang diberikan Admin.</p><form data-form="login" class="lform"><label>Nama pengguna<input name="user" autocomplete="username" autocapitalize="none" spellcheck="false" required></label><label>PIN${pw('pin','current-password','required')}</label><button class="btn">Masuk</button></form><p class="msg e">${esc(m)}</p><div class="forg"><p class="note">Lupa PIN? Hubungi Admin untuk mengatur PIN baru.</p><button type="button" class="lnk" data-act="forgot">Admin utama lupa PIN?</button></div></div>`;
 }
 function vUsers(){
-  const cfg=S.config.users||{},cs=comps(),all=Object.values(S.units),st=x=>x?'<span class="pill o">Sudah diatur</span>':'<span class="pill s">Belum diatur</span>';
-  const nU=id=>all.filter(u=>u.companyId===id).length,orphan=all.filter(u=>!u.companyId||!cs.some(c=>c.id===u.companyId)).length;
-  return`<div class="card"><h2>Pengguna &amp; perusahaan</h2><p class="note" style="max-width:85ch">Customer Manager dan Customer Operation selalu terikat ke satu perusahaan. Mereka hanya melihat unit, jadwal, riwayat dan paket milik perusahaannya sendiri (plus paket umum dari Admin). Setiap perusahaan punya PIN sendiri untuk kedua peran.</p>
-  <h3 style="margin-top:16px">Perusahaan</h3>
-  ${cs.length?`<div class="scroll"><table class="stack" style="margin-top:8px"><thead><tr><th>Nama perusahaan</th><th class="r">Unit</th><th>PIN Customer Manager</th><th>PIN Customer Operation</th><th></th></tr></thead><tbody>${cs.map(c=>`<tr><td><input id="cname-${esc(c.id)}" data-cname="${esc(c.id)}" value="${esc(c.name)}" aria-label="Nama perusahaan"></td><td class="r">${nU(c.id)}</td><td>${st((c.pins||{}).cm)}</td><td>${st((c.pins||{}).co)}</td><td class="r">${nU(c.id)?'':`<button class="btn x" data-act="codel" data-id="${esc(c.id)}">Hapus</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Belum ada perusahaan.</p>'}
-  ${orphan?`<p class="msg e">${orphan} unit belum punya perusahaan — atur di Data unit (menu Unit &amp; Hourmeter) agar terlihat oleh customer.</p>`:''}
-  <form data-form="coadd" class="lform inl" style="margin-top:12px"><label>Tambah perusahaan<input name="cname" required placeholder="mis. PT Hijau Lestari"></label><button class="btn g">Tambah</button></form>
-  ${cs.length?`<h3 style="margin-top:18px">Atur PIN customer</h3><form data-form="pins" class="lform"><div class="form"><label>Perusahaan<select name="company">${cs.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select></label><label>Peran<select name="role"><option value="cm">Customer Manager</option><option value="co">Customer Operation</option></select></label><label>PIN baru (min. 4 karakter)${pw('pin','new-password','required minlength="4"')}</label></div><button class="btn">Simpan PIN</button></form>`:''}
+  const cfg=S.config.users||{},cs=comps(),all=Object.values(S.units),A=accs();
+  const nU=id=>all.filter(u=>u.companyId===id).length,nA=id=>A.filter(a=>a.company===id).length,orphan=all.filter(u=>!u.companyId||!cs.some(c=>c.id===u.companyId)).length;
+  const roleOpt=(sel)=>Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${sel===k?'selected':''}>${v}</option>`).join('');
+  const coOpt=(sel)=>`<option value="">— pilih perusahaan —</option>${cs.map(c=>`<option value="${esc(c.id)}" ${sel===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}`;
+  const row=a=>{
+    if(S.editAcc===a.id)return`<tr class="det"><td colspan="5"><form data-form="accsave" data-id="${esc(a.id)}" class="form" style="padding:8px 0"><label>Nama tampilan<input name="name" value="${esc(a.name)}"></label><label>Peran<select name="role">${roleOpt(a.role)}</select></label><label>Perusahaan (Customer)<select name="company">${coOpt(a.company)}</select></label><label class="chk" style="align-self:center"><input type="checkbox" name="off" ${a.off?'checked':''}> Nonaktifkan akun</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-self:end"><button class="btn">Simpan</button><button type="button" class="btn g" data-act="acccancel">Batal</button></div></form></td></tr>`;
+    if(S.pinAcc===a.id)return`<tr class="det"><td colspan="5"><form data-form="accpin" data-id="${esc(a.id)}" class="lform inl" style="padding:8px 0"><label>PIN baru untuk <b>${esc(a.user)}</b> (min. 4 karakter)${pw('pin','new-password','required minlength="4"')}</label><div style="display:flex;gap:8px"><button class="btn">Simpan PIN</button><button type="button" class="btn g" data-act="acccancel">Batal</button></div></form></td></tr>`;
+    return`<tr ${a.off?'class="off"':''}><td><b>${esc(a.user)}</b><small>${esc(a.name||'')}</small></td><td>${esc(ROLES[a.role]||a.role)}${a.off?' <span class="pill">Nonaktif</span>':''}</td><td>${a.role==='admin'?'<span class="mute">Semua</span>':esc(coName(a.company)||'—')}</td><td>${a.pin?'<span class="pill o">Ada</span>':'<span class="pill s">Belum</span>'}</td><td class="r"><button class="btn x" data-act="accedit" data-id="${esc(a.id)}">Edit</button><button class="btn x" data-act="accpinb" data-id="${esc(a.id)}">Reset PIN</button>${SESS&&SESS.uid===a.id?'':`<button class="btn x" data-act="accdel" data-id="${esc(a.id)}">Hapus</button>`}</td></tr>`;
+  };
+  return`<div class="card"><h2>Pengguna</h2><p class="note" style="max-width:85ch">Setiap orang masuk dengan <b>nama pengguna + PIN</b> miliknya sendiri. Peran dan perusahaan ditentukan di sini oleh Admin dan tidak ditampilkan di halaman masuk.</p>
+  <div class="scroll"><table class="stack" style="margin-top:10px"><thead><tr><th>Nama pengguna</th><th>Peran</th><th>Perusahaan</th><th>PIN</th><th></th></tr></thead><tbody>
+  <tr><td><b>admin</b><small>Admin utama (pembuat aplikasi)</small></td><td>Admin</td><td><span class="mute">Semua</span></td><td><span class="pill o">Ada</span></td><td class="r"><span class="mute" style="font-size:14px">PIN diatur di bawah</span></td></tr>
+  ${A.map(row).join('')}</tbody></table></div>
+  <h3 style="margin-top:18px">Tambah pengguna</h3>
+  <form data-form="accadd" class="lform"><div class="form"><label>Nama pengguna (untuk masuk)<input name="user" autocapitalize="none" spellcheck="false" required minlength="3" placeholder="mis. andi.gpa atau email"></label><label>Nama tampilan<input name="name" placeholder="mis. Andi"></label><label>Peran<select name="role">${roleOpt('co')}</select></label><label>Perusahaan (wajib untuk Customer)<select name="company">${coOpt('')}</select></label><label>PIN awal (min. 4 karakter)${pw('pin','new-password','required minlength="4"')}</label></div><button class="btn">Tambah pengguna</button></form>
   <p class="msg ${S.umsgE?'e':''}">${esc(S.umsg||'')}</p>
-  <div class="dsec"><h3 style="margin-top:8px">PIN Admin</h3><form data-form="pins" class="lform inl"><input type="hidden" name="role" value="admin"><label>PIN Admin baru (min. 4 karakter)${pw('pin','new-password','required minlength="4"')}</label><button class="btn g">Ganti PIN Admin</button></form></div>
-  <div class="dsec"><h3 style="margin-top:8px">Kode pemulihan Admin</h3><p class="note" style="max-width:80ch">Dipakai di halaman masuk (tautan <i>Lupa PIN Admin?</i>) untuk mereset PIN Admin. Membuat kode baru otomatis membatalkan kode lama.</p><p>${cfg.rec?'<span class="pill o">Sudah dibuat</span>':'<span class="pill l">Belum ada — segera buat</span>'}</p><button type="button" class="btn g sm" data-act="recnew">${cfg.rec?'Buat kode pemulihan baru':'Buat kode pemulihan'}</button></div>
-  <div class="dsec"><h3 style="margin-top:8px">Hak akses</h3><ul class="note" style="max-width:85ch;padding-left:18px"><li><b>Admin</b> — semua fitur dan semua perusahaan, termasuk Cost per hour, Transfer Part, dan pengaturan pengguna.</li><li><b>Customer Manager</b> — kelola unit dan paket Service milik perusahaannya (termasuk import/export), hourmeter, jadwal dan riwayat. Tanpa Cost per hour dan Transfer Part. Bisa print.</li><li><b>Customer Operation</b> — input hourmeter, pilih jadwal Service berikutnya, catat riwayat Service di unit perusahaannya. Hanya bisa mengubah data yang diinput Customer Operation. Paket hanya bisa dilihat. Bisa print.</li></ul>
-  <p class="note" style="max-width:85ch">Catatan: PIN dan pembatasan akses berjalan di aplikasi ini (browser), cocok untuk memisahkan tugas sehari-hari. Ini bukan pengamanan tingkat server. Saat dibuka sebagai file lokal, data dan PIN tersimpan per browser.</p></div></div>`;
+  <div class="dsec"><h3 style="margin-top:8px">Perusahaan</h3>
+  ${cs.length?`<div class="scroll"><table class="stack" style="margin-top:8px"><thead><tr><th>Nama perusahaan</th><th class="r">Unit</th><th class="r">Pengguna</th><th></th></tr></thead><tbody>${cs.map(c=>`<tr><td><input id="cname-${esc(c.id)}" data-cname="${esc(c.id)}" value="${esc(c.name)}" aria-label="Nama perusahaan"></td><td class="r">${nU(c.id)}</td><td class="r">${nA(c.id)}</td><td class="r">${nU(c.id)||nA(c.id)?'':`<button class="btn x" data-act="codel" data-id="${esc(c.id)}">Hapus</button>`}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Belum ada perusahaan.</p>'}
+  ${orphan?`<p class="msg e">${orphan} unit belum punya perusahaan — atur di Data unit (menu Unit &amp; Hourmeter) agar terlihat oleh customer.</p>`:''}
+  <form data-form="coadd" class="lform inl" style="margin-top:12px"><label>Tambah perusahaan<input name="cname" required placeholder="mis. PT Hijau Lestari"></label><button class="btn g">Tambah</button></form></div>
+  <div class="dsec"><h3 style="margin-top:8px">PIN Admin utama</h3><form data-form="masterpin" class="lform inl"><label>PIN baru untuk nama pengguna <b>admin</b> (min. 4 karakter)${pw('pin','new-password','required minlength="4"')}</label><button class="btn g">Ganti PIN</button></form></div>
+  <div class="dsec"><h3 style="margin-top:8px">Kode pemulihan Admin utama</h3><p class="note" style="max-width:80ch">Dipakai di halaman masuk (tautan <i>Admin utama lupa PIN?</i>) untuk mereset PIN Admin utama. Membuat kode baru otomatis membatalkan kode lama.</p><p>${cfg.rec?'<span class="pill o">Sudah dibuat</span>':'<span class="pill l">Belum ada — segera buat</span>'}</p><button type="button" class="btn g sm" data-act="recnew">${cfg.rec?'Buat kode pemulihan baru':'Buat kode pemulihan'}</button></div>
+  <div class="dsec"><h3 style="margin-top:8px">Hak akses per peran</h3><ul class="note" style="max-width:85ch;padding-left:18px"><li><b>Admin</b> — semua fitur dan semua perusahaan, termasuk Cost per hour, Transfer Part, dan pengaturan pengguna.</li><li><b>Customer Manager</b> — kelola unit dan paket Service milik perusahaannya (termasuk import/export), hourmeter, jadwal dan riwayat. Tanpa Cost per hour dan Transfer Part. Bisa print.</li><li><b>Customer Operation</b> — input hourmeter, pilih jadwal Service berikutnya, catat riwayat Service di unit perusahaannya. Hanya melihat paket yang dipakai unitnya dan hanya bisa mengubah data yang diinput Customer Operation. Bisa print.</li></ul>
+  <p class="note" style="max-width:85ch">Catatan: akun dan pembatasan akses berjalan di aplikasi ini (browser), cocok untuk memisahkan tugas sehari-hari. Ini bukan pengamanan tingkat server. Saat dibuka sebagai file lokal, data dan akun tersimpan per browser.</p></div></div>`;
 }
 async function authSubmit(f){
-  const fd2=new FormData(f),pin=String(fd2.get('pin')||''),name=String(fd2.get('name')||'').trim().slice(0,40),kind=f.dataset.form;
-  const cfg=S.config.users||(S.config.users={id:'users',pins:{}});cfg.pins=cfg.pins||{};cfg.companies=cfg.companies||[];
-  const lock='Terlalu banyak percobaan. Coba lagi dalam 30 detik.';
+  const fd2=new FormData(f),pin=String(fd2.get('pin')||''),kind=f.dataset.form;
+  const cfg=S.config.users||(S.config.users={id:'users',pins:{}});cfg.pins=cfg.pins||{};cfg.companies=cfg.companies||[];cfg.accounts=cfg.accounts||[];
+  const lock='Terlalu banyak percobaan. Coba lagi dalam 30 detik.',um=(t,e)=>{S.umsg=t;S.umsgE=e?1:0;render()};
   if(kind==='setup'){if(cfg.pins.admin)return;if(pin.length<4){S.lmsg='PIN minimal 4 karakter.';render();return}if(pin!==String(fd2.get('pin2')||'')){S.lmsg='PIN tidak sama.';render();return}
-    cfg.pins.admin=await hashPin(pin);const rc=genCode();cfg.rec=await hashPin('rec:'+normCode(rc));S.showRec=rc;persist('config','users');SESS={role:'admin',name};}
+    cfg.pins.admin=await hashPin(pin);cfg.masterName=String(fd2.get('name')||'').trim().slice(0,40);const rc=genCode();cfg.rec=await hashPin('rec:'+normCode(rc));S.showRec=rc;persist('config','users');SESS={uid:'master',role:'admin',name:cfg.masterName};}
   else if(kind==='recover'){if(locked()){S.lmsg=lock;render();return}
     if(!cfg.rec||await hashPin('rec:'+normCode(fd2.get('code')))!==cfg.rec){failed();S.lmsg=cfg.rec?'Kode pemulihan salah.':'Belum ada kode pemulihan untuk aplikasi ini.';render();return}
     if(pin.length<4){S.lmsg='PIN minimal 4 karakter.';render();return}if(pin!==String(fd2.get('pin2')||'')){S.lmsg='PIN tidak sama.';render();return}
-    cfg.pins.admin=await hashPin(pin);const rc=genCode();cfg.rec=await hashPin('rec:'+normCode(rc));S.showRec=rc;persist('config','users');FAIL={n:0,until:0};S.forgot=false;SESS={role:'admin',name:''};}
-  else if(kind==='login'){const r=String(fd2.get('role'));S.lrole=r;if(locked()){S.lmsg=lock;render();return}
-    if(r==='admin'){if(await hashPin(pin)!==cfg.pins.admin){failed();S.lmsg=locked()?'PIN salah. '+lock:'PIN salah.';render();return}SESS={role:'admin',name};}
-    else{const co=cfg.companies.find(c=>c.id===String(fd2.get('company')||''));S.lco=co&&co.id;
-      if(!co){S.lmsg='Pilih perusahaan.';render();return}
-      const hp=(co.pins||{})[r];if(!hp){S.lmsg=`PIN ${ROLES[r]} untuk ${co.name} belum diatur. Minta Admin mengaturnya di menu Pengguna.`;render();return}
-      if(await hashPin(co.id+':'+pin)!==hp){failed();S.lmsg=locked()?'PIN salah. '+lock:'PIN salah.';render();return}
-      SESS={role:r,name,company:co.id};}
-    FAIL={n:0,until:0};}
-  else if(kind==='pins'){if(!can('users'))return;const r=String(fd2.get('role'));if(pin.length<4){S.umsg='PIN minimal 4 karakter.';S.umsgE=1;render();return}
-    if(r==='admin'){cfg.pins.admin=await hashPin(pin);S.umsg='PIN Admin diganti.'}
-    else{const co=cfg.companies.find(c=>c.id===String(fd2.get('company')));if(!co)return;co.pins=co.pins||{};co.pins[r]=await hashPin(co.id+':'+pin);S.umsg=`PIN ${ROLES[r]} untuk ${co.name} tersimpan.`}
-    S.umsgE=0;persist('config','users');render();return}
-  else if(kind==='coadd'){if(!can('users'))return;const n=String(fd2.get('cname')||'').trim().slice(0,80);if(!n)return;
-    if(cfg.companies.some(c=>c.name.toLowerCase()===n.toLowerCase())){S.umsg='Nama perusahaan sudah ada.';S.umsgE=1;render();return}
-    cfg.companies.push({id:'co'+uid(),name:n,pins:{}});persist('config','users');S.umsg=`Perusahaan ${n} ditambahkan. Atur PIN Customer Manager dan Customer Operation-nya di bawah.`;S.umsgE=0;render();return}
+    cfg.pins.admin=await hashPin(pin);const rc=genCode();cfg.rec=await hashPin('rec:'+normCode(rc));S.showRec=rc;persist('config','users');FAIL={n:0,until:0};S.forgot=false;SESS={uid:'master',role:'admin',name:cfg.masterName||''};}
+  else if(kind==='login'){if(locked()){S.lmsg=lock;render();return}
+    const u=normU(fd2.get('user'));let ok=null;
+    if(u==='admin'){if(await hashPin(pin)===cfg.pins.admin)ok={uid:'master',role:'admin',name:cfg.masterName||''}}
+    else{const a=cfg.accounts.find(x=>x.user===u&&!x.off);if(a&&a.pin&&await hashPin(a.id+':'+pin)===a.pin&&(a.role==='admin'||cfg.companies.some(c=>c.id===a.company)))ok={uid:a.id,role:a.role,name:a.name||a.user,company:a.role==='admin'?'':a.company}}
+    if(!ok){failed();S.lmsg=locked()?'Nama pengguna atau PIN salah. '+lock:'Nama pengguna atau PIN salah.';render();return}
+    FAIL={n:0,until:0};SESS=ok;}
+  else{
+    if(!can('users'))return;
+    if(kind==='masterpin'){if(pin.length<4)return um('PIN minimal 4 karakter.',1);cfg.pins.admin=await hashPin(pin);persist('config','users');return um('PIN Admin utama diganti.')}
+    if(kind==='coadd'){const n=String(fd2.get('cname')||'').trim().slice(0,80);if(!n)return;if(cfg.companies.some(c=>c.name.toLowerCase()===n.toLowerCase()))return um('Nama perusahaan sudah ada.',1);
+      cfg.companies.push({id:'co'+uid(),name:n,pins:{}});persist('config','users');return um(`Perusahaan ${n} ditambahkan.`)}
+    const r=String(fd2.get('role')||''),co=String(fd2.get('company')||''),name=String(fd2.get('name')||'').trim().slice(0,60);
+    if((kind==='accadd'||kind==='accsave')&&(!ROLES[r]||(r!=='admin'&&!cfg.companies.some(c=>c.id===co))))return um(ROLES[r]?'Pilih perusahaan untuk peran Customer.':'Pilih peran.',1);
+    if(kind==='accadd'){const u=normU(fd2.get('user'));if(u.length<3)return um('Nama pengguna minimal 3 karakter.',1);if(u==='admin'||cfg.accounts.some(a=>a.user===u))return um('Nama pengguna sudah dipakai.',1);if(pin.length<4)return um('PIN minimal 4 karakter.',1);
+      const a={id:'u'+uid(),user:u,name,role:r,company:r==='admin'?'':co,off:false};a.pin=await hashPin(a.id+':'+pin);cfg.accounts.push(a);persist('config','users');return um(`Pengguna ${u} dibuat sebagai ${ROLES[r]}${r==='admin'?'':' · '+coName(co)}. Berikan nama pengguna dan PIN-nya kepada orang tersebut.`)}
+    const a=cfg.accounts.find(x=>x.id===f.dataset.id);if(!a)return;
+    if(kind==='accsave'){Object.assign(a,{name,role:r,company:r==='admin'?'':co,off:!!fd2.get('off')});S.editAcc=null;persist('config','users');syncSess();if(!SESS){render();return}return um(`Pengguna ${a.user} diperbarui.`)}
+    if(kind==='accpin'){if(pin.length<4)return um('PIN minimal 4 karakter.',1);a.pin=await hashPin(a.id+':'+pin);S.pinAcc=null;persist('config','users');return um(`PIN ${a.user} diganti.`)}
+    return;
+  }
   S.lmsg='';try{sessionStorage.setItem('vfm-sess',JSON.stringify(SESS))}catch(e){}S.view='jadwal';render();
 }
 function render(){
   const a=document.activeElement,fid=a&&a.id&&main.contains(a)?a.id:null;
+  if(S.cfgLoaded)syncSess();
   if((S.view==='transfer'&&!can('transfer'))||(S.view==='users'&&!can('users')))S.view='jadwal';
   renderHead();
   main.innerHTML=(SESS&&S.showRec?recCard():'')+(S.mode==='loading'||!S.cfgLoaded?'<p class="empty">Memuat data…</p>':!SESS?vLogin():S.view==='users'?vUsers():S.view==='unit'?vUnit():S.view==='paket'?vPlan():S.view==='transfer'?vTransfer():vJadwal());
@@ -899,7 +922,7 @@ let catT;main.addEventListener('input',e=>{if(e.target.id==='catq'){S.catQ=e.tar
 main.addEventListener('toggle',e=>{if(e.target.id==='hmh')S.hmOpen=e.target.open;if(e.target.id==='fu')S.fuOpen=e.target.open},true);
 main.addEventListener('submit',e=>{
   e.preventDefault();
-  if(['login','setup','pins','recover','coadd'].includes(e.target.dataset.form)){authSubmit(e.target);return}const f=e.target,u=S.units[f.dataset.id];if(!u)return;
+  if(['login','setup','recover','coadd','masterpin','accadd','accsave','accpin'].includes(e.target.dataset.form)){authSubmit(e.target);return}const f=e.target,u=S.units[f.dataset.id];if(!u)return;
   const fdata=new FormData(f),date=fdata.get('date'),hm=+fdata.get('hm'),note=String(fdata.get('note')||'').trim(),backlog=String(fdata.get('backlog')||'').trim();S.msg={};
   if(f.dataset.form==='sch'){
     const iv=fdata.get('iv'),hv=fdata.get('hm');S.schDraft=null;
@@ -970,7 +993,11 @@ const A={
   pimpapply:()=>{applyImport()},
   pimpcancel:()=>{S.pimp=null;S.pmsg=''},
   eye:b=>{const i=b.previousElementSibling;if(!i)return 0;const show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'Sembunyi':'Lihat';b.setAttribute('aria-pressed',show);b.setAttribute('aria-label',show?'Sembunyikan PIN':'Tampilkan PIN');i.focus();return 0},
-  codel:b=>{if(!can('users'))return;const cfg=S.config.users;if(Object.values(S.units).some(u=>u.companyId===b.dataset.id))return;if(!arm(b))return 0;cfg.companies=cfg.companies.filter(c=>c.id!==b.dataset.id);persist('config','users')},
+  codel:b=>{if(!can('users'))return;const cfg=S.config.users;if(Object.values(S.units).some(u=>u.companyId===b.dataset.id)||accs().some(a=>a.company===b.dataset.id))return;if(!arm(b))return 0;cfg.companies=cfg.companies.filter(c=>c.id!==b.dataset.id);persist('config','users')},
+  accedit:b=>{S.editAcc=b.dataset.id;S.pinAcc=null;S.umsg=''},
+  accpinb:b=>{S.pinAcc=b.dataset.id;S.editAcc=null;S.umsg=''},
+  acccancel:()=>{S.editAcc=null;S.pinAcc=null},
+  accdel:b=>{if(!can('users')||(SESS&&SESS.uid===b.dataset.id))return;if(!arm(b))return 0;const cfg=S.config.users;cfg.accounts=(cfg.accounts||[]).filter(a=>a.id!==b.dataset.id);persist('config','users');S.umsg='Pengguna dihapus.';S.umsgE=0},
   forgot:()=>{S.forgot=!S.forgot;S.lmsg=''},
   recok:()=>{S.showRec=null},
   reccopy:b=>{try{navigator.clipboard.writeText(S.showRec).then(()=>{b.textContent='Tersalin'},()=>{b.textContent='Salin manual'})}catch(e){b.textContent='Salin manual'}return 0},
