@@ -119,6 +119,22 @@ pre,.scroll{overflow-x:auto}
 .lgop{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:9px;background:#eef1f4;color:#334}.lgop.ins{background:#e5f4ea;color:#1d6b3a}.lgop.upd{background:#fff3d6;color:#7a5600}.lgop.del{background:#fde6e4;color:#a1261b}
 .stamp{display:block;font-size:11.5px;color:var(--mute,#6b7280);margin-top:2px}
 .lbl{display:block;font-size:14px;color:var(--mute);font-weight:500}.lbl>.dd{margin-top:6px}.copk>summary{min-width:0;font:500 15px inherit;color:var(--ink,inherit)}.copk>summary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.copk .ddp{min-width:260px}.copl{display:grid;gap:2px;border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
+
+.sidetg,.dcap{display:none}
+@media(max-width:860px){
+.split{gap:0}
+.side{border-radius:14px 14px 0 0;border-bottom:0;padding-bottom:10px}
+.side:not(.open) .item:not(.on),.side:not(.open) .uflt,.side:not(.open) .ufc,.side:not(.open) .xio{display:none}
+.dcap span{white-space:nowrap}.dcap b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.side .item.on{position:relative}
+.sidetg{display:flex;justify-content:center;align-items:center;gap:6px;width:100%;min-height:42px;margin:2px 0 0;border:1px dashed #c9a23a;border-radius:10px;background:#fffaf0;color:#7a5600;font:600 15px Barlow,sans-serif;cursor:pointer}
+.split>section{display:flex;flex-direction:column}
+.split>section>.impw{order:9;margin-top:16px}
+.dcap{display:flex;align-items:baseline;gap:8px;background:var(--y);color:#1b1b1b;padding:9px 16px;border-left:1px solid var(--line);border-right:1px solid var(--line);font:600 13px Barlow,sans-serif;letter-spacing:.06em;text-transform:uppercase}
+.dcap b{font:700 18px "Barlow Condensed",sans-serif;letter-spacing:.02em;text-transform:none}
+.dcap+.card{border-top:0;border-radius:0 0 14px 14px;box-shadow:inset 4px 0 0 var(--y)}
+.dcap~.card{box-shadow:inset 4px 0 0 var(--y)}
+}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -211,7 +227,7 @@ let _uf={};try{_uf=JSON.parse(localStorage.getItem('vfm-uf')||'{}')||{}}catch(e)
 const S={plans:{},units:{},cparts:{},config:{},view:'jadwal',unit:null,plan:null,hz:_hz,open:new Set(),exp:new Set(),fo:new Set(['hm']),mode:'loading',ufCo:_uf.co||'',ufSite:_uf.site||'',fu:_fu,msg:{}};
 let db=null;const timers={},busy={},dirty=new Set();
 if(location.hash==='#daftar')S.authView='daftar';
-function route(){let hh='';try{hh=decodeURIComponent(location.hash.slice(1))}catch(e){}const m=/^(jadwal|unit|paket|transfer|users|log)(?:-(.+))?$/.exec(hh);if(!m)return;
+function route(){S.sideOpen=false;let hh='';try{hh=decodeURIComponent(location.hash.slice(1))}catch(e){}const m=/^(jadwal|unit|paket|transfer|users|log)(?:-(.+))?$/.exec(hh);if(!m)return;
   if(m[1]!==S.view){S.msg={};S.catMsg='';S.pmsg=''}S.view=m[1];
   if(m[1]==='unit'&&m[2]&&m[2]!==S.unit){S.unit=m[2];S.pinUnit=m[2];S.editHm=null;S.svcOpen=false;S.draft=null;S.msg={};S.editPm=null;S.edraft=null}
   if(m[1]==='paket'&&m[2])S.plan=m[2];}
@@ -728,9 +744,9 @@ function vUnit(){
   if(S.pinUnit&&S.units[S.pinUnit]&&visU(S.units[S.pinUnit])&&!us.some(u=>u.id===S.pinUnit)){S.ufCo='';S.ufSite='';S.pinUnit=null;saveUf();return vUnit()}
   S.pinUnit=null;
   if(!S.units[S.unit]||!us.some(u=>u.id===S.unit))S.unit=us[0]?.id||null;
-  const side=`<aside class="side"><div class="sideh"><h3>Unit</h3>${can('unitEdit')?'<button class="btn sm" data-act="newunit">+ Unit</button>':''}</div>${unitFilter()}${adm||cm?`<small class="mute ufc">${us.length} dari ${all.length} unit</small>`:''}${us.map(u=>{const n=schedule(u,{count:1})[0];return`<a class="item ${u.id===S.unit?'on':''}" href="#unit-${esc(u.id)}"><b>${esc(u.code)}</b>${multiCo()?`<small class="coz">${esc(coName(u.companyId)||'Belum ada perusahaan')}</small>`:''}<small>${esc(u.type)} · ${esc(u.model)}</small><small class="sn">S/N ${esc(u.sn||'—')}${u.site?' · '+esc(u.site):''}</small>${n?`${esc(n.name)} · ${pill(n)}`:''}</a>`}).join('')||`<p class="mute" style="padding:0 6px">${all.length?'Tidak ada unit untuk pilihan ini.':'Belum ada unit.'}</p>`}</aside>`;
+  const side=`<aside class="side ${S.sideOpen?'open':''}"><div class="sideh"><h3>Unit</h3>${can('unitEdit')?'<button class="btn sm" data-act="newunit">+ Unit</button>':''}</div>${unitFilter()}${us.length>1?`<button type="button" class="sidetg" data-act="sidetg">${S.sideOpen?'Tutup daftar unit ▴':`Ganti unit · ${us.length} unit ▾`}</button>`:''}${adm||cm?`<small class="mute ufc">${us.length} dari ${all.length} unit</small>`:''}${us.map(u=>{const n=schedule(u,{count:1})[0];return`<a class="item ${u.id===S.unit?'on':''}" href="#unit-${esc(u.id)}"><b>${esc(u.code)}</b>${multiCo()?`<small class="coz">${esc(coName(u.companyId)||'Belum ada perusahaan')}</small>`:''}<small>${esc(u.type)} · ${esc(u.model)}</small><small class="sn">S/N ${esc(u.sn||'—')}${u.site?' · '+esc(u.site):''}</small>${n?`${esc(n.name)} · ${pill(n)}`:''}</a>`}).join('')||`<p class="mute" style="padding:0 6px">${all.length?'Tidak ada unit untuk pilihan ini.':'Belum ada unit.'}</p>`}</aside>`;
   const u=S.units[S.unit];
-  return`<div class="split">${side}<section>${u?unitDetail(u):`<div class="card empty"><h2>Belum ada unit</h2><p>Tambah unit alat berat, pilih paket Service-nya, lalu masukkan hourmeter.</p>${can('unitEdit')?'<button class=\"btn\" data-act=\"newunit\">Tambah unit</button>':''} ${can('sample')?'<button class=\"btn g\" data-act=\"sample\">Isi data contoh</button>':''}</div>`}</section></div>`;
+  return`<div class="split">${side}<section>${u?`<div class="dcap"><span>▼ Detail unit</span><b>${esc(u.code||'')}</b></div>`+unitDetail(u):`<div class="card empty"><h2>Belum ada unit</h2><p>Tambah unit alat berat, pilih paket Service-nya, lalu masukkan hourmeter.</p>${can('unitEdit')?'<button class=\"btn\" data-act=\"newunit\">Tambah unit</button>':''} ${can('sample')?'<button class=\"btn g\" data-act=\"sample\">Isi data contoh</button>':''}</div>`}</section></div>`;
 }
 const normPm=s=>{const t=String(s||'').trim(),m=t.replace(/\s+/g,'').match(/^(?:pm|service)?(\d+)$/i);return m?'Service '+m[1]:t};const svc=n=>String(n??'').replace(/^pm\s*(\d+)$/i,'Service $1');
 function pmCost(plan,name){const m=/^(?:pm|service)\s*(\d+)$/i.exec(name);if(!plan||!m)return 0;const iv=+m[1];if(!(plan.levels||[]).some(l=>+l.interval===iv))return 0;const L=levelsAt(plan,iv);return L?costOf(L.levels):0}
@@ -994,9 +1010,9 @@ function impCard(){
 }
 function vPlan(){
   const ps=plans();if(!S.plans[S.plan]||!visP(S.plans[S.plan]))S.plan=ps[0]?.id||null;
-  const side=`<aside class="side"><div class="sideh"><h3>Paket Service</h3>${can('planEdit')?'<button class="btn sm" data-act="newplan">+ Paket</button>':''}</div>${ps.map(p=>`<a class="item ${p.id===S.plan?'on':''}" href="#paket-${esc(p.id)}"><b>${esc(p.name)}</b><small class="coz">${p.companyId?esc(coName(p.companyId)||'Perusahaan'):'Umum'}</small><small>${(p.levels||[]).map(l=>'Service '+l.interval).join(' · ')||'Belum ada level'}</small></a>`).join('')||'<p class="mute" style="padding:0 6px">Belum ada paket.</p>'}${can('planIO')?`<div class="xio"><small class="mute">Excel</small><button class="btn g sm" data-act="pexp" data-all="1">Export semua paket</button><label class="btn g sm fbtn">Import Excel<input type="file" id="pimpfile" accept=".xlsx,.csv"></label></div>`:''}</aside>`;
+  const side=`<aside class="side ${S.sideOpen?'open':''}"><div class="sideh"><h3>Paket Service</h3>${can('planEdit')?'<button class="btn sm" data-act="newplan">+ Paket</button>':''}</div>${ps.length>1?`<button type="button" class="sidetg" data-act="sidetg">${S.sideOpen?'Tutup daftar paket ▴':`Ganti paket · ${ps.length} paket ▾`}</button>`:''}${ps.map(p=>`<a class="item ${p.id===S.plan?'on':''}" href="#paket-${esc(p.id)}"><b>${esc(p.name)}</b><small class="coz">${p.companyId?esc(coName(p.companyId)||'Perusahaan'):'Umum'}</small><small>${(p.levels||[]).map(l=>'Service '+l.interval).join(' · ')||'Belum ada level'}</small></a>`).join('')||'<p class="mute" style="padding:0 6px">Belum ada paket.</p>'}${can('planIO')?`<div class="xio"><small class="mute">Excel</small><button class="btn g sm" data-act="pexp" data-all="1">Export semua paket</button><label class="btn g sm fbtn">Import Excel<input type="file" id="pimpfile" accept=".xlsx,.csv"></label></div>`:''}</aside>`;
   const p=S.plans[S.plan];
-  return`<div class="split">${side}<section>${can('planEdit')?impCard():''}${p?(canEditPlan(p)?planEd(p):planView(p)):`<div class="card empty"><h2>Belum ada paket Service</h2><p>Paket berisi level Service (Service 250, Service 500, …), tiap level berisi aktivitas, dan tiap aktivitas berisi part dengan qty dan harga.</p><button class="btn" data-act="newplan">Buat paket</button> ${can('sample')?'<button class=\"btn g\" data-act=\"sample\">Isi data contoh</button>':''}</div>`}</section></div>`;
+  return`<div class="split">${side}<section>${can('planEdit')?`<div class="impw">${impCard()}</div>`:''}${p?`<div class="dcap"><span>▼ Detail paket</span><b>${esc(p.name||'')}</b></div>`+(canEditPlan(p)?planEd(p):planView(p)):`<div class="card empty"><h2>Belum ada paket Service</h2><p>Paket berisi level Service (Service 250, Service 500, …), tiap level berisi aktivitas, dan tiap aktivitas berisi part dengan qty dan harga.</p><button class="btn" data-act="newplan">Buat paket</button> ${can('sample')?'<button class=\"btn g\" data-act=\"sample\">Isi data contoh</button>':''}</div>`}</section></div>`;
 }
 function planView(p){
   const used=units().filter(u=>u.planId===p.id).map(u=>esc(u.code)),ls=[...(p.levels||[])].sort((a,b)=>a.interval-b.interval);
@@ -1371,6 +1387,7 @@ function arm(b){if(b.dataset.arm)return true;b.dataset.arm=1;const o=b.textConte
 const curPlan=()=>S.plans[S.plan],findL=(p,l)=>(p.levels||[]).find(x=>x.id===l),findA=(p,l,a)=>(findL(p,l)?.activities||[]).find(x=>x.id===a);
 const AP={lgmore:'log',lgreset:'log',lgrestore:'log',newunit:'unitEdit',delunit:'unitEdit',sample:'sample',newplan:'planEdit',dupplan:'planEdit',delplan:'planEdit',addlvl:'planEdit',dellvl:'planEdit',addact:'planEdit',delact:'planEdit',addpart:'planEdit',delpart:'planEdit',pexp:'planIO',pimpapply:'planIO',impsave:'transfer',catdel:'transfer',cpdel:'transfer'};
 const A={
+  sidetg:()=>{S.sideOpen=!S.sideOpen},
   lgmore:()=>{lgLoad(true);return 0},
   lgreset:()=>{S.lg={rows:[],f:{}};lgLoad();return 0},
   lgrestore:b=>{if(!b.dataset.arm){b.dataset.arm=1;const o=b.textContent;b.textContent='Klik lagi untuk konfirmasi';setTimeout(()=>{if(b.isConnected&&!b.disabled){delete b.dataset.arm;b.textContent=o}},4000);return 0}b.disabled=true;b.textContent='Memproses…';lgRestore(b.dataset.id);return 0},
