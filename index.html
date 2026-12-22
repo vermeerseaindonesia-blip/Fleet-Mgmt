@@ -118,6 +118,7 @@ pre,.scroll{overflow-x:auto}
 .lgt td{vertical-align:top}.lgt td small{display:block}.lgl{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.45}.lgl li{margin:1px 0}
 .lgop{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:9px;background:#eef1f4;color:#334}.lgop.ins{background:#e5f4ea;color:#1d6b3a}.lgop.upd{background:#fff3d6;color:#7a5600}.lgop.del{background:#fde6e4;color:#a1261b}
 .stamp{display:block;font-size:11.5px;color:var(--mute,#6b7280);margin-top:2px}
+.lbl{display:block;font-size:14px;color:var(--mute);font-weight:500}.lbl>.dd{margin-top:6px}.copk>summary{min-width:0;font:500 15px inherit;color:var(--ink,inherit)}.copk>summary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.copk .ddp{min-width:260px}.copl{display:grid;gap:2px;border-top:1px solid var(--line);margin-top:4px;padding-top:4px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -258,7 +259,15 @@ const sbMapUnit=r=>({...(r.data||{}),id:r.id,companyId:r.company_id||''});
 const sbMapPlan=r=>({...(r.data||{}),id:r.id,companyId:r.company_id||''});
 const sbMapCp=r=>({...(r.data||{}),id:r.id,co:r.company_id||''});
 const sbMapCo=r=>({id:r.id,name:r.name,sites:Array.isArray(r.sites)?r.sites:[],pins:{}});
-const sbMapAcc=p=>({id:p.id,user:p.username,email:p.email,name:p.name||'',role:p.role,company:p.company_id||'',off:!p.active,pin:'sb'});
+const sbCos=p=>p.role==='admin'?[]:(Array.isArray(p.companies)&&p.companies.length?p.companies:(p.company_id?[p.company_id]:[]));
+const sbAllCo=p=>p.role==='admin'||(p.all_co===undefined||p.all_co===null?ALLR(p.role):!!p.all_co);
+const sbMapAcc=p=>({id:p.id,user:p.username,email:p.email,name:p.name||'',role:p.role,company:sbCos(p)[0]||'',cos:sbCos(p),allCo:sbAllCo(p),off:!p.active,pin:'sb'});
+const accHas=(a,id)=>!a.allCo&&(Array.isArray(a.cos)?a.cos:(a.company?[a.company]:[])).includes(id);
+const accCoTxt=a=>a.role==='admin'||a.allCo?'<span class="mute">Semua perusahaan</span>':(Array.isArray(a.cos)?a.cos:(a.company?[a.company]:[])).map(id=>esc(coName(id)||'(terhapus)')).join('<br>')||'<span style="color:var(--red)">Belum ada akses</span>';
+function coPick(sel,all){const cs=comps();sel=sel||[];
+  return`<details class="dd copk"><summary><span data-copl>${esc(coPickLab(sel,all))}</span></summary><div class="ddp"><label class="chk ddi"><input type="checkbox" name="allco" ${all?'checked':''}><span><b>Semua perusahaan</b><small class="mute">termasuk perusahaan yang ditambahkan nanti</small></span></label><div class="copl" ${all?'hidden':''}>${cs.map(c=>`<label class="chk ddi"><input type="checkbox" name="cos" value="${esc(c.id)}" ${sel.includes(c.id)?'checked':''}><span>${esc(c.name)}${(c.sites||[]).length?`<small class="mute">${(c.sites||[]).map(esc).join(' · ')}</small>`:''}</span></label>`).join('')||'<small class="mute">Belum ada perusahaan — tambahkan di bagian Perusahaan.</small>'}</div></div></details>`}
+function coPickLab(sel,all){if(all)return'Semua perusahaan';const n=sel.map(id=>coName(id)).filter(Boolean);return!n.length?'— pilih perusahaan —':n.length<=2?n.join(', '):`${n.length} perusahaan`}
+function coPickRead(fd2){return{all:!!fd2.get('allco'),cos:fd2.getAll('cos').map(String).filter(id=>comps().some(c=>c.id===id))}}
 async function sbBoot(){
   S.mode='sb';SESS=null;S.cfgLoaded=false;render();status('Menghubungkan ke server…');
   try{const lib=await loadSbLib();sb=lib.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}})}
@@ -276,7 +285,7 @@ async function sbAfterLogin(user){
   const {data:p,error}=await sb.from('profiles').select('*').eq('id',user.id).maybeSingle();
   if(error){S.cfgLoaded=true;S.lmsg=sbErr(error);render();return}
   if(!p||p.role==='pending'||!p.active){SESS=null;S.pend={email:user.email,state:!p?'gone':!p.active?'off':'pending'};S.cfgLoaded=true;status('Tersambung ke server');render();return}
-  S.pend=null;S.me=p;SESS={uid:p.id,role:p.role,name:p.name||p.username,company:ALLR(p.role)?'':(p.company_id||'')};
+  S.pend=null;S.me=p;SESS={uid:p.id,role:p.role,name:p.name||p.username,company:sbCos(p)[0]||'',cos:sbCos(p),allCo:sbAllCo(p)};try{if(localStorage.getItem('vfm-lu')!==p.id){S.ufCo='';S.ufSite='';S.fu=null;saveUf();saveFu();localStorage.setItem('vfm-lu',p.id)}}catch(e){}
   try{await sbLoadAll()}catch(e){status('Gagal memuat data: '+sbErr(e),1)}
   S.cfgLoaded=true;route();render();sbSubscribe();catLoad();status('Tersinkron');
 }
@@ -360,59 +369,63 @@ async function sbAuth(f){
       const {data,error}=await sb.auth.updateUser({password:pin});if(error)throw error;S.authView='login';S.lok='PIN baru tersimpan.';await sbAfterLogin(data.user);return}
     if(!can('users'))return;
     const cfg=S.config.users,um=(t,e)=>{S.umsg=t;S.umsgE=e?1:0;render()};
-    if(kind==='accadd'){const u=normU(fd2.get('user')),em=normU(fd2.get('email')),r=String(fd2.get('role')||''),co=String(fd2.get('company')||''),name=String(fd2.get('name')||'').trim().slice(0,60);
-      if(!okMail(em))return um('Isi email yang valid.',1);if(!ROLES[r])return um('Pilih peran.',1);if(!ALLR(r)&&!comps().some(c=>c.id===co))return um('Pilih perusahaan untuk peran Customer.',1);
+    if(kind==='accadd'){const u=normU(fd2.get('user')),em=normU(fd2.get('email')),r=String(fd2.get('role')||''),pk=coPickRead(fd2),name=String(fd2.get('name')||'').trim().slice(0,60);
+      if(!okMail(em))return um('Isi email yang valid.',1);if(!ROLES[r])return um('Pilih peran.',1);if(r!=='admin'&&!pk.all&&!pk.cos.length)return um('Pilih minimal satu perusahaan yang boleh diakses (atau Semua perusahaan).',1);
       if(u&&u.length<3)return um('Nama pengguna minimal 3 karakter.',1);
       if(accs().some(a=>a.email===em))return um('Email ini sudah punya akun. Ubah perannya lewat Edit.',1);
       if(u&&accs().some(a=>a.user===u))return um('Nama pengguna sudah dipakai.',1);
-      const row={email:em,username:u||null,name,role:r,company_id:ALLR(r)?null:co};const {error}=await sb.from('invites').upsert(row);if(error)throw error;
-      cfg.invites=(cfg.invites||[]).filter(x=>x.email!==em).concat([row]);S.invite={kind:'sb',email:em};return um(`Undangan untuk ${em} dibuat sebagai ${ROLES[r]}${ALLR(r)?'':' · '+coName(co)}. Kirim pesan undangan di bawah.`)}
-    if(kind==='accsave'){const a=cfg.accounts.find(x=>x.id===f.dataset.id);if(!a)return;const r=String(fd2.get('role')||''),co=String(fd2.get('company')||''),name=String(fd2.get('name')||'').trim().slice(0,60),off=!!fd2.get('off');
-      if(!ROLES[r])return um('Pilih peran.',1);if(!ALLR(r)&&!comps().some(c=>c.id===co))return um('Pilih perusahaan untuk peran Customer.',1);
+      const adm=r==='admin',row={email:em,username:u||null,name,role:r,companies:adm||pk.all?[]:pk.cos,all_co:!adm&&pk.all,company_id:adm||pk.all?null:pk.cos[0]};const {error}=await sb.from('invites').upsert(row);if(error)throw error;
+      cfg.invites=(cfg.invites||[]).filter(x=>x.email!==em).concat([row]);S.invite={kind:'sb',email:em};return um(`Undangan untuk ${em} dibuat sebagai ${ROLES[r]} · akses ${invCoTxt(row)}. Kirim pesan undangan di bawah.`)}
+    if(kind==='accsave'){const a=cfg.accounts.find(x=>x.id===f.dataset.id);if(!a)return;const r=String(fd2.get('role')||''),pk=coPickRead(fd2),name=String(fd2.get('name')||'').trim().slice(0,60),off=!!fd2.get('off');
+      if(!ROLES[r])return um('Pilih peran.',1);if(r!=='admin'&&!pk.all&&!pk.cos.length)return um('Pilih minimal satu perusahaan yang boleh diakses (atau Semua perusahaan).',1);
       if(a.id===SESS.uid&&(r!=='admin'||off))return um('Anda tidak bisa menurunkan atau menonaktifkan akun Admin Anda sendiri.',1);
-      const {error}=await sb.from('profiles').update({name,role:r,company_id:ALLR(r)?null:co,active:!off}).eq('id',a.id);if(error)throw error;
-      Object.assign(a,{name,role:r,company:ALLR(r)?'':co,off});S.editAcc=null;return um(`Pengguna ${a.user} diperbarui.`)}
+      const adm=r==='admin',cos=adm||pk.all?[]:pk.cos,{error}=await sb.from('profiles').update({name,role:r,companies:cos,all_co:!adm&&pk.all,company_id:cos[0]||null,active:!off}).eq('id',a.id);if(error)throw error;
+      Object.assign(a,{name,role:r,company:cos[0]||'',cos,allCo:adm||pk.all,off});S.editAcc=null;return um(`Pengguna ${a.user} diperbarui.`)}
     if(kind==='accpin'){const a=cfg.accounts.find(x=>x.id===f.dataset.id);if(!a)return;const {error}=await sb.auth.resetPasswordForEmail(a.email,{redirectTo:sbRedirect()});if(error)throw error;S.pinAcc=null;return um(`Tautan reset PIN dikirim ke ${a.email}.`)}
   }catch(e){if(f.dataset.form.startsWith('sb'))return set(sbErr(e));S.umsg=sbErr(e);S.umsgE=1;render()}
 }
+const invCos=i=>Array.isArray(i.companies)&&i.companies.length?i.companies:(i.company_id?[i.company_id]:[]);
+const invAll=i=>i.role==='admin'||(i.all_co===undefined||i.all_co===null?ALLR(i.role):!!i.all_co);
+const invCoTxt=i=>invAll(i)?'semua perusahaan':invCos(i).map(id=>coName(id)||'?').join(', ')||'-';
 function sbInvText(email){
   const iv=((S.config.users||{}).invites||[]).find(x=>x.email===email);if(!iv)return'';const url=sbRedirect(),app='Vermeer SEA Indonesia Fleet Management';
-  return[`Halo${iv.name?' '+iv.name:''},`,'',`Anda diundang memakai aplikasi ${app} sebagai ${ROLES[iv.role]}${ALLR(iv.role)?'':' · '+(coName(iv.company_id)||'')}.`,'','Cara mendaftar:',`1. Buka ${url}#daftar`,`2. Daftar dengan email: ${iv.email}`,'3. Buat PIN/password Anda sendiri (min. 6 karakter)','4. Buka email konfirmasi dari Supabase dan klik tautannya','5. Masuk dengan email'+(iv.username?` atau nama pengguna "${iv.username}"`:'')+' dan PIN Anda','','Peran dan akses Anda langsung aktif setelah mendaftar dengan email di atas.'].join('\n');
+  return[`Halo${iv.name?' '+iv.name:''},`,'',`Anda diundang memakai aplikasi ${app} sebagai ${ROLES[iv.role]} · akses ${invCoTxt(iv)}.`,'','Cara mendaftar:',`1. Buka ${url}#daftar`,`2. Daftar dengan email: ${iv.email}`,'3. Buat PIN/password Anda sendiri (min. 6 karakter)','4. Buka email konfirmasi dari Supabase dan klik tautannya','5. Masuk dengan email'+(iv.username?` atau nama pengguna "${iv.username}"`:'')+' dan PIN Anda','','Peran dan akses Anda langsung aktif setelah mendaftar dengan email di atas.'].join('\n');
 }
 function sbUsersView(){
   const cfg=S.config.users||{},cs=comps(),A=accs(),inv=cfg.invites||[],all=Object.values(S.units);
-  const nU=id=>all.filter(u=>u.companyId===id).length,nA=id=>A.filter(a=>a.company===id).length,orphan=all.filter(u=>!u.companyId||!cs.some(c=>c.id===u.companyId)).length;
+  const nU=id=>all.filter(u=>u.companyId===id).length,nA=id=>A.filter(a=>accHas(a,id)).length,orphan=all.filter(u=>!u.companyId||!cs.some(c=>c.id===u.companyId)).length;
   const roleOpt=sel=>Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${sel===k?'selected':''}>${v}</option>`).join('');
   const coOpt=sel=>`<option value="">— pilih perusahaan —</option>${cs.map(c=>`<option value="${esc(c.id)}" ${sel===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}`;
   const row=a=>{
-    if(S.editAcc===a.id)return`<tr class="det"><td colspan="5"><form data-form="accsave" data-id="${esc(a.id)}" class="form" style="padding:8px 0"><label>Nama tampilan<input name="name" value="${esc(a.name)}"></label><label>Peran<select name="role">${a.role==='pending'?'<option value="">— pilih peran —</option>':''}${roleOpt(a.role)}</select></label><label>Perusahaan (Customer)<select name="company">${coOpt(a.company)}</select></label><label class="chk" style="align-self:center"><input type="checkbox" name="off" ${a.off?'checked':''}> Nonaktifkan akun</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-self:end"><button class="btn">Simpan</button><button type="button" class="btn g" data-act="acccancel">Batal</button></div></form></td></tr>`;
+    if(S.editAcc===a.id)return`<tr class="det"><td colspan="5"><form data-form="accsave" data-id="${esc(a.id)}" class="form" style="padding:8px 0"><label>Nama tampilan<input name="name" value="${esc(a.name)}"></label><label>Peran<select name="role">${a.role==='pending'?'<option value="">— pilih peran —</option>':''}${roleOpt(a.role)}</select></label><div class="lbl">Perusahaan yang boleh diakses${coPick(a.cos,a.role!=='pending'&&a.role!=='admin'&&a.allCo)}</div><label class="chk" style="align-self:center"><input type="checkbox" name="off" ${a.off?'checked':''}> Nonaktifkan akun</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-self:end"><button class="btn">Simpan</button><button type="button" class="btn g" data-act="acccancel">Batal</button></div></form></td></tr>`;
     if(S.pinAcc===a.id)return`<tr class="det"><td colspan="5"><form data-form="accpin" data-id="${esc(a.id)}" class="lform inl" style="padding:8px 0"><p style="margin:0">Kirim tautan reset PIN ke <b>${esc(a.email)}</b>? Pengguna membuat PIN baru sendiri lewat tautan di email.</p><div style="display:flex;gap:8px"><button class="btn">Kirim tautan</button><button type="button" class="btn g" data-act="acccancel">Batal</button></div></form></td></tr>`;
-    return`<tr ${a.off?'class="off"':''}><td><b>${esc(a.user)}</b><small>${esc(a.email)}</small><small>${esc(a.name||'')}</small></td><td>${a.role==='pending'?'<span class="pill s">Menunggu persetujuan</span>':esc(ROLES[a.role]||a.role)}${a.off?' <span class="pill">Nonaktif</span>':''}</td><td>${ALLR(a.role)?'<span class="mute">Semua</span>':esc(coName(a.company)||'—')}</td><td class="r"><button class="btn x" data-act="accedit" data-id="${esc(a.id)}">${a.role==='pending'?'Setujui':'Edit'}</button><button class="btn x" data-act="accpinb" data-id="${esc(a.id)}">Reset PIN</button>${SESS&&SESS.uid===a.id?'':`<button class="btn x" data-act="accdel" data-id="${esc(a.id)}">Hapus</button>`}</td></tr>`;
+    return`<tr ${a.off?'class="off"':''}><td><b>${esc(a.user)}</b><small>${esc(a.email)}</small><small>${esc(a.name||'')}</small></td><td>${a.role==='pending'?'<span class="pill s">Menunggu persetujuan</span>':esc(ROLES[a.role]||a.role)}${a.off?' <span class="pill">Nonaktif</span>':''}</td><td>${a.role==='pending'?'—':accCoTxt(a)}</td><td class="r"><button class="btn x" data-act="accedit" data-id="${esc(a.id)}">${a.role==='pending'?'Setujui':'Edit'}</button><button class="btn x" data-act="accpinb" data-id="${esc(a.id)}">Reset PIN</button>${SESS&&SESS.uid===a.id?'':`<button class="btn x" data-act="accdel" data-id="${esc(a.id)}">Hapus</button>`}</td></tr>`;
   };
   const pend=A.filter(a=>a.role==='pending').length;
   return`<div class="card"><h2>Pengguna</h2><p class="note" style="max-width:85ch">Mode online (Supabase). Pengguna mendaftar sendiri dengan email yang Anda undang dan membuat PIN sendiri. Peran dan perusahaan ditentukan di sini, dan aturan aksesnya dikunci di server.</p>
   ${pend?`<p class="msg e">${pend} akun menunggu persetujuan — klik <b>Setujui</b> untuk menetapkan peran dan perusahaannya.</p>`:''}
-  <div class="scroll"><table class="stack" style="margin-top:10px"><thead><tr><th>Nama pengguna / email</th><th>Peran</th><th>Perusahaan</th><th></th></tr></thead><tbody>${A.map(row).join('')||'<tr><td colspan="4" class="mute">Belum ada pengguna.</td></tr>'}</tbody></table></div>
-  ${inv.length?`<h3 style="margin-top:16px">Undangan belum dipakai</h3><div class="scroll"><table class="stack"><thead><tr><th>Email</th><th>Peran</th><th>Perusahaan</th><th></th></tr></thead><tbody>${inv.map(i=>`<tr><td><b>${esc(i.email)}</b><small>${esc(i.username||'')}${i.name?' · '+esc(i.name):''}</small></td><td>${esc(ROLES[i.role]||i.role)}</td><td>${ALLR(i.role)?'<span class="mute">Semua</span>':esc(coName(i.company_id)||'—')}</td><td class="r"><button class="btn x" data-act="invshow" data-id="${esc(i.email)}">Pesan</button><button class="btn x" data-act="invdel" data-id="${esc(i.email)}">Batalkan</button></td></tr>`).join('')}</tbody></table></div>`:''}
+  <div class="scroll"><table class="stack" style="margin-top:10px"><thead><tr><th>Nama pengguna / email</th><th>Peran</th><th>Akses perusahaan</th><th></th></tr></thead><tbody>${A.map(row).join('')||'<tr><td colspan="4" class="mute">Belum ada pengguna.</td></tr>'}</tbody></table></div>
+  ${inv.length?`<h3 style="margin-top:16px">Undangan belum dipakai</h3><div class="scroll"><table class="stack"><thead><tr><th>Email</th><th>Peran</th><th>Perusahaan</th><th></th></tr></thead><tbody>${inv.map(i=>`<tr><td><b>${esc(i.email)}</b><small>${esc(i.username||'')}${i.name?' · '+esc(i.name):''}</small></td><td>${esc(ROLES[i.role]||i.role)}</td><td>${invAll(i)?'<span class="mute">Semua perusahaan</span>':invCos(i).map(id=>esc(coName(id)||'(terhapus)')).join('<br>')}</td><td class="r"><button class="btn x" data-act="invshow" data-id="${esc(i.email)}">Pesan</button><button class="btn x" data-act="invdel" data-id="${esc(i.email)}">Batalkan</button></td></tr>`).join('')}</tbody></table></div>`:''}
   <h3 style="margin-top:18px">Undang pengguna</h3>
-  <form data-form="accadd" class="lform"><div class="form"><label>Email<input name="email" type="email" required autocapitalize="none" spellcheck="false" placeholder="mis. andi@gpa.co.id"></label><label>Nama pengguna (opsional)<input name="user" autocapitalize="none" spellcheck="false" placeholder="mis. andi.gpa"></label><label>Nama tampilan<input name="name" placeholder="mis. Andi"></label><label>Peran<select name="role">${roleOpt('co')}</select></label><label>Perusahaan (wajib untuk Customer)<select name="company">${coOpt('')}</select></label></div><button class="btn">Buat undangan</button></form>
+  <form data-form="accadd" class="lform"><div class="form"><label>Email<input name="email" type="email" required autocapitalize="none" spellcheck="false" placeholder="mis. andi@gpa.co.id"></label><label>Nama pengguna (opsional)<input name="user" autocapitalize="none" spellcheck="false" placeholder="mis. andi.gpa"></label><label>Nama tampilan<input name="name" placeholder="mis. Andi"></label><label>Peran<select name="role">${roleOpt('co')}</select></label><div class="lbl">Perusahaan yang boleh diakses${coPick([],false)}</div></div><button class="btn">Buat undangan</button></form>
   <p class="msg ${S.umsgE?'e':''}">${esc(S.umsg||'')}</p>${sbInvCard()}
   <div class="dsec"><h3 style="margin-top:8px">Perusahaan</h3>
-  ${cs.length?`<div class="scroll"><table class="cotab"><thead><tr><th rowspan="2">Nama perusahaan</th><th rowspan="2" class="r">Site</th><th rowspan="2" class="r">Unit</th><th colspan="2" class="c">Pengguna</th></tr><tr><th class="r">Cust Mgr</th><th class="r">Cust Opr</th></tr></thead><tbody>${cs.map((c,ix)=>S.editCo===c.id?`<tr><td colspan="5" class="coed"><form data-form="coedit" data-id="${esc(c.id)}" class="lform"><label>Nama perusahaan<input name="cname" value="${esc(c.name)}" required></label><div><small class="mute">Site (lokasi kerja unit) — kosongkan isian untuk menghapus site</small><div class="sites">${(c.sites||[]).map(s=>`<input name="site" value="${esc(s)}" aria-label="Site">`).join('')}<input name="site" placeholder="+ Tambah site" aria-label="Site baru"></div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Simpan</button><button type="button" class="btn g" data-act="cocancel">Batal</button>${nU(c.id)||nA(c.id)?'<small class="mute" style="align-self:center">Perusahaan yang masih punya unit atau pengguna tidak bisa dihapus.</small>':`<button type="button" class="btn x" data-act="codel" data-id="${esc(c.id)}">Hapus perusahaan</button>`}</div></form></td></tr>`:`<tr><td><div class="con"><span>${ix+1}.</span><b>${esc(c.name)}</b><button type="button" class="lnk sm2" data-act="coedit" data-id="${esc(c.id)}">Edit</button></div>${(c.sites||[]).length?`<small class="mute">${(c.sites||[]).map(esc).join(' · ')}</small>`:''}</td><td class="r">${(c.sites||[]).length}</td><td class="r">${nU(c.id)}</td><td class="r">${A.filter(a=>a.company===c.id&&a.role==='cm').length}</td><td class="r">${A.filter(a=>a.company===c.id&&a.role==='co').length}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Belum ada perusahaan.</p>'}
+  ${cs.length?`<div class="scroll"><table class="cotab"><thead><tr><th rowspan="2">Nama perusahaan</th><th rowspan="2" class="r">Site</th><th rowspan="2" class="r">Unit</th><th colspan="2" class="c">Pengguna</th></tr><tr><th class="r">Cust Mgr</th><th class="r">Cust Opr</th></tr></thead><tbody>${cs.map((c,ix)=>S.editCo===c.id?`<tr><td colspan="5" class="coed"><form data-form="coedit" data-id="${esc(c.id)}" class="lform"><label>Nama perusahaan<input name="cname" value="${esc(c.name)}" required></label><div><small class="mute">Site (lokasi kerja unit) — kosongkan isian untuk menghapus site</small><div class="sites">${(c.sites||[]).map(s=>`<input name="site" value="${esc(s)}" aria-label="Site">`).join('')}<input name="site" placeholder="+ Tambah site" aria-label="Site baru"></div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Simpan</button><button type="button" class="btn g" data-act="cocancel">Batal</button>${nU(c.id)||nA(c.id)?'<small class="mute" style="align-self:center">Perusahaan yang masih punya unit atau pengguna tidak bisa dihapus.</small>':`<button type="button" class="btn x" data-act="codel" data-id="${esc(c.id)}">Hapus perusahaan</button>`}</div></form></td></tr>`:`<tr><td><div class="con"><span>${ix+1}.</span><b>${esc(c.name)}</b><button type="button" class="lnk sm2" data-act="coedit" data-id="${esc(c.id)}">Edit</button></div>${(c.sites||[]).length?`<small class="mute">${(c.sites||[]).map(esc).join(' · ')}</small>`:''}</td><td class="r">${(c.sites||[]).length}</td><td class="r">${nU(c.id)}</td><td class="r">${A.filter(a=>accHas(a,c.id)&&a.role==='cm').length}</td><td class="r">${A.filter(a=>accHas(a,c.id)&&a.role==='co').length}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Belum ada perusahaan.</p>'}
   ${orphan?`<p class="msg e">${orphan} unit belum punya perusahaan — atur di Data unit (menu Unit &amp; Hourmeter) agar terlihat oleh customer.</p>`:''}
   <h3 style="margin-top:14px">Tambah perusahaan</h3><form data-form="coadd" class="coadd"><label>Nama perusahaan<input name="cname" required placeholder="mis. PT Hijau Lestari"></label><label>Site<input name="site" placeholder="mis. Timika, Merauke (pisahkan dengan koma)"></label><button class="btn">Tambah</button></form></div>
   <div class="dsec"><h3 style="margin-top:8px">Alamat aplikasi</h3><form data-form="appurl" class="lform inl"><label>Alamat yang dipakai pengguna untuk membuka aplikasi (dipakai di undangan &amp; email)<input name="url" type="url" value="${esc(cfg.appUrl||appUrl())}" placeholder="mis. https://namaanda.github.io/Fleet-Mgmt/"></label><button class="btn g">Simpan</button></form><p class="note">Tambahkan juga alamat ini di Supabase: Authentication → URL Configuration → Site URL dan Redirect URLs.</p></div>
   ${sbMigCard()}
-  <div class="dsec"><h3 style="margin-top:8px">Hak akses per peran</h3><ul class="note" style="max-width:85ch;padding-left:18px"><li><b>Admin</b> — semua fitur dan semua perusahaan, termasuk Cost per hour, Transfer Part, dan pengaturan pengguna.</li><li><b>Dealer Supervisor</b> — seperti Customer Manager, untuk semua perusahaan, site dan unit. Tanpa Cost per hour, Transfer Part dan pengaturan pengguna.</li><li><b>Customer Manager</b> — kelola unit dan paket Service milik perusahaannya, hourmeter, jadwal dan riwayat. Tanpa Cost per hour dan Transfer Part.</li><li><b>Customer Operation</b> — input hourmeter, pilih jadwal Service, catat riwayat Service di unit perusahaannya. Hanya melihat paket yang dipakai unitnya.</li></ul></div></div>`;
+  <div class="dsec"><h3 style="margin-top:8px">Hak akses per peran</h3><ul class="note" style="max-width:85ch;padding-left:18px"><li><b>Admin</b> — semua fitur dan semua perusahaan, termasuk Cost per hour, Transfer Part, dan pengaturan pengguna.</li><li><b>Dealer Supervisor</b> — seperti Customer Manager, untuk perusahaan yang diberikan kepadanya. Tanpa Cost per hour, Transfer Part dan pengaturan pengguna.</li><li><b>Customer Manager</b> — kelola unit dan paket Service milik perusahaan yang diberikan, hourmeter, jadwal dan riwayat. Tanpa Cost per hour dan Transfer Part.</li><li><b>Customer Operation</b> — input hourmeter, pilih jadwal Service, catat riwayat Service di unit perusahaan yang diberikan. Hanya melihat paket yang dipakai unitnya.</li></ul><p class="note" style="max-width:85ch"><b>Akses perusahaan:</b> setiap pengguna (selain Admin) hanya bisa melihat unit, paket dan data dari perusahaan yang dicentang pada <i>Perusahaan yang boleh diakses</i>. Satu pengguna boleh punya akses ke beberapa perusahaan. Pilihan <i>Semua perusahaan</i> otomatis mencakup perusahaan yang ditambahkan kemudian. Aturan ini dikunci di server.</p></div></div>`;
 }
 /* ---- Log Perubahan (khusus Admin, mode online) ---- */
 const LG_T={units:'Unit',plans:'Paket Service',cparts:'Part tambahan',companies:'Perusahaan',profiles:'Pengguna',invites:'Undangan',settings:'Pengaturan'};
-const LG_L={code:'Kode unit',model:'Model',sn:'Serial No',type:'Jenis',companyId:'Perusahaan',company_id:'Perusahaan',site:'Site',sites:'Site',planId:'Paket Service',rate:'Jam/hari manual',cumulative:'Kumulatif',name:'Nama',username:'Nama pengguna',email:'Email',role:'Peran',active:'Aktif',hm:'HM',date:'Tanggal',qty:'Qty',price:'Harga',unit:'Satuan',pn:'Part number',note:'Catatan',backlog:'Backlog',blDone:'Backlog selesai',interval:'Interval',cost:'Biaya',sch:'Mulai jadwal',skipSlots:'Slot tidak dijadwalkan',blPlan:'Rencana backlog',on:'Dijadwalkan',iv:'Service',value:'Nilai',p:'Harga',n:'Nama',u:'Satuan'};
+const LG_L={companies:'Akses perusahaan',all_co:'Akses semua perusahaan',code:'Kode unit',model:'Model',sn:'Serial No',type:'Jenis',companyId:'Perusahaan',company_id:'Perusahaan',site:'Site',sites:'Site',planId:'Paket Service',rate:'Jam/hari manual',cumulative:'Kumulatif',name:'Nama',username:'Nama pengguna',email:'Email',role:'Peran',active:'Aktif',hm:'HM',date:'Tanggal',qty:'Qty',price:'Harga',unit:'Satuan',pn:'Part number',note:'Catatan',backlog:'Backlog',blDone:'Backlog selesai',interval:'Interval',cost:'Biaya',sch:'Mulai jadwal',skipSlots:'Slot tidak dijadwalkan',blPlan:'Rencana backlog',on:'Dijadwalkan',iv:'Service',value:'Nilai',p:'Harga',n:'Nama',u:'Satuan'};
 const LG_SKIP=new Set(['id','by','ed','co','slot','pins','created_at','updated_at','updated_by']);
 function lgVal(k,v){
   if(v===undefined||v===null||v==='')return'(kosong)';
   if(typeof v==='boolean')return v?'Ya':'Tidak';
   if(k==='companyId'||k==='company_id')return coName(v)||v;
+  if(k==='companies'&&Array.isArray(v))return v.map(id=>coName(id)||id).join(', ')||'(kosong)';
   if(k==='planId')return(S.plans[v]&&S.plans[v].name)||v;
   if(k==='role')return ROLES[v]||(v==='pending'?'Menunggu persetujuan':v);
   if(k==='price'||k==='cost'||k==='p')return rp(+v);
@@ -546,7 +559,7 @@ async function sbMigrate(L,catStr,catInfo){
     await up('plans',Object.values(L.plans||{}).map(p=>({id:p.id,company_id:cid(p.companyId),data:p})));
     await up('cparts',Object.values(L.cparts||{}).map(c=>({id:c.id,company_id:cid(c.co),data:c})));
     const acc=(((L.config||{}).users||{}).accounts||[]).filter(a=>a.email&&ROLES[a.role]&&!a.off&&!accs().some(x=>x.email===a.email));
-    if(acc.length)await up('invites',acc.map(a=>({email:normU(a.email),username:a.user||null,name:a.name||'',role:a.role,company_id:ALLR(a.role)?null:cid(a.company)})));
+    if(acc.length)await up('invites',acc.map(a=>({email:normU(a.email),username:a.user||null,name:a.name||'',role:a.role,company_id:ALLR(a.role)?null:cid(a.company),companies:ALLR(a.role)||!cid(a.company)?[]:[cid(a.company)],all_co:a.role==='ds'})));
     if(catStr){st('Menyimpan referensi part…');await sbCatSave(catStr,catInfo||{},(i,n)=>st(`Menyimpan referensi part… ${i}/${n}`))}
     await sbLoadAll();catLoad();S.migMsg=`Selesai: ${Object.keys(L.units||{}).length} unit, ${Object.keys(L.plans||{}).length} paket, ${cs.length} perusahaan, ${acc.length} undangan${catStr?', referensi part':''} dipindahkan.`;S.migE=0;
   }catch(e){S.migMsg='Gagal: '+sbErr(e);S.migE=1}
@@ -577,12 +590,17 @@ async function boot(){
 }
 
 /* ---------- perhitungan ---------- */
-const myCo=()=>(SESS&&SESS.company)||'',isAdm=()=>ALLR(role());
+const allCo=()=>!!SESS&&(role()==='admin'||(SESS.allCo!==undefined?!!SESS.allCo:ALLR(role())));
+const myCos=()=>!SESS?[]:allCo()?comps().map(c=>c.id):(Array.isArray(SESS.cos)?SESS.cos:(SESS.company?[SESS.company]:[])).filter(id=>!comps().length||comps().some(c=>c.id===id));
+const hasCo=c=>allCo()||(!!c&&myCos().includes(c));
+const multiCo=()=>allCo()||myCos().length>1;
+const globEd=()=>role()==='admin'||(role()==='ds'&&allCo());
+const myCo=()=>{if(!SESS||allCo())return'';const l=myCos(),f=S.ufCo;return f&&l.includes(f)?f:(l[0]||'')},isAdm=allCo;
 const comps=()=>((S.config.users||{}).companies||[]);
 const coName=id=>(comps().find(c=>c.id===id)||{}).name||'';
-const visU=u=>!SESS||isAdm()||(!!u&&u.companyId===myCo());
-const visP=p=>!SESS||isAdm()||(!!p&&(role()==='co'?Object.values(S.units).some(u=>visU(u)&&u.planId===p.id):(!p.companyId||p.companyId===myCo())));
-const canEditPlan=p=>can('planEdit')&&!!p&&(isAdm()||p.companyId===myCo());
+const visU=u=>!SESS||allCo()||(!!u&&hasCo(u.companyId));
+const visP=p=>!SESS||role()==='admin'||(!!p&&(role()==='co'&&!allCo()?Object.values(S.units).some(u=>visU(u)&&u.planId===p.id):(allCo()||!p.companyId||hasCo(p.companyId))));
+const canEditPlan=p=>can('planEdit')&&!!p&&(p.companyId?hasCo(p.companyId):globEd());
 const units=()=>Object.values(S.units).filter(visU).sort((a,b)=>String(a.code).localeCompare(String(b.code),'id',{numeric:true}));
 const plans=()=>Object.values(S.plans).filter(visP).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
 const sortLog=l=>[...(l||[])].filter(e=>e&&e.date).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.hm-b.hm);
@@ -666,11 +684,11 @@ function renderHead(){
   $('#kpi').innerHTML=`<div><span class="n">${it.length}</span><small>Service dalam ${hzL(S.hz)}</small></div><div><span class="n y">${rp(it.reduce((s,i)=>s+i.cost,0))}</span><small>Budget ${hzL(S.hz)}</small></div><div><span class="n ${late?'r':''}">${late}</span><small>Unit terlambat Service</small></div><div><span class="n">${units().length}</span><small>Unit terdaftar</small></div>`;
   document.querySelectorAll('#nav a').forEach(b=>{b.classList.toggle('on',b.dataset.v===S.view);b.hidden=!SESS||(b.dataset.v==='transfer'&&!can('transfer'))||(b.dataset.v==='users'&&!can('users'))||(b.dataset.v==='log'&&!(can('log')&&isSb()))});
   $('#kpi').hidden=!SESS;
-  $('#who').innerHTML=SESS?`Masuk sebagai <b>${esc(ROLES[role()])}</b>${myCo()?' · '+esc(coName(myCo())):''}${SESS.name?' · '+esc(SESS.name):''} <button type="button" class="lnk" data-act="logout">Keluar</button>`:'';
+  $('#who').innerHTML=SESS?`Masuk sebagai <b>${esc(ROLES[role()])}</b>${(()=>{if(role()==='admin')return'';if(allCo())return' · semua perusahaan';const n=myCos().map(coName).filter(Boolean);return!n.length?'':' · '+esc(n.length<=2?n.join(', '):n.length+' perusahaan')})()}${SESS.name?' · '+esc(SESS.name):''} <button type="button" class="lnk" data-act="logout">Keluar</button>`:'';
 }
 function unitDD(){
   const us=units(),sel=selUnits(),lab=!S.fu||sel.length===us.length?`Semua unit (${us.length})`:!sel.length?'Belum ada unit dipilih':sel.length===1?(sel[0].code||sel[0].model||'1 unit'):`${sel.length} dari ${us.length} unit`;
-  return`<details class="dd" id="fu" ${S.fuOpen?'open':''}><summary><span>${esc(lab)}</span></summary><div class="ddp"><div class="ddh"><button type="button" class="btn g sm" data-act="fuall">Pilih semua</button><button type="button" class="btn g sm" data-act="funone">Kosongkan</button></div>${us.map(u=>`<label class="chk ddi"><input type="checkbox" data-fu="${esc(u.id)}" ${!S.fu||S.fu.has(u.id)?'checked':''}><span><b>${esc(u.code||'—')}</b><small class="mute">${isAdm()?esc(coName(u.companyId)||'Tanpa perusahaan')+' · ':''}${esc(u.type)} · ${esc(u.model)}${u.sn?' · S/N '+esc(u.sn):''}</small></span></label>`).join('')}</div></details>`;
+  return`<details class="dd" id="fu" ${S.fuOpen?'open':''}><summary><span>${esc(lab)}</span></summary><div class="ddp"><div class="ddh"><button type="button" class="btn g sm" data-act="fuall">Pilih semua</button><button type="button" class="btn g sm" data-act="funone">Kosongkan</button></div>${us.map(u=>`<label class="chk ddi"><input type="checkbox" data-fu="${esc(u.id)}" ${!S.fu||S.fu.has(u.id)?'checked':''}><span><b>${esc(u.code||'—')}</b><small class="mute">${multiCo()?esc(coName(u.companyId)||'Tanpa perusahaan')+' · ':''}${esc(u.type)} · ${esc(u.model)}${u.sn?' · S/N '+esc(u.sn):''}</small></span></label>`).join('')}</div></details>`;
 }
 function saveFu(){try{localStorage.setItem('vfm-fu',JSON.stringify(S.fu?[...S.fu]:null))}catch(e){}}
 function vJadwal(){
@@ -694,20 +712,23 @@ function vJadwal(){
   <p class="note">Prediksi tanggal = tanggal HM terakhir + (HM target − HM terakhir) ÷ rata-rata jam kerja per hari. Perbarui hourmeter secara rutin agar prediksi akurat.</p>`;
 }
 function siteList(coId){const c=comps().find(x=>x.id===coId),s=new Set((c&&c.sites)||[]);Object.values(S.units).forEach(u=>{if(u.companyId===coId&&u.site)s.add(u.site)});return[...s].sort((a,b)=>a.localeCompare(b,'id'))}
+const ufFix=()=>{if(S.ufCo&&(S.ufCo==='__none'?!allCo():!hasCo(S.ufCo))){S.ufCo='';S.ufSite=''}};
 function unitFilter(){
-  const adm=isAdm(),cm=role()==='cm';if(!adm&&!cm)return'';
+  ufFix();
+  const adm=multiCo(),cm=role()==='cm';if(!adm&&!cm)return'';
   const co=adm?(S.ufCo||''):myCo(),sites=co&&co!=='__none'?siteList(co):[];
   if(S.ufSite&&!sites.includes(S.ufSite))S.ufSite='';
-  return`<div class="uflt">${adm?`<label>Perusahaan<select id="ufco"><option value="">Semua perusahaan</option>${comps().map(c=>`<option value="${esc(c.id)}" ${S.ufCo===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="__none" ${S.ufCo==='__none'?'selected':''}>Tanpa perusahaan</option></select></label>`:''}
+  return`<div class="uflt">${adm?`<label>Perusahaan<select id="ufco"><option value="">Semua perusahaan</option>${comps().filter(c=>hasCo(c.id)).map(c=>`<option value="${esc(c.id)}" ${S.ufCo===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}${allCo()?`<option value="__none" ${S.ufCo==='__none'?'selected':''}>Tanpa perusahaan</option>`:''}</select></label>`:''}
   <label>Site<select id="ufsite" ${!co||co==='__none'?'disabled':''}><option value="">${!co?'Pilih perusahaan dulu':co==='__none'?'—':'Semua site'}</option>${sites.map(s=>`<option ${S.ufSite===s?'selected':''}>${esc(s)}</option>`).join('')}</select></label></div>`;
 }
 function vUnit(){
-  const all=units(),adm=isAdm(),cm=role()==='cm',fco=adm?(S.ufCo||''):'',fs=(adm&&!fco)||(!adm&&!cm)?'':(S.ufSite||'');
+  ufFix();
+  const all=units(),adm=multiCo(),cm=role()==='cm',fco=adm?(S.ufCo||''):'',fs=(adm&&!fco)||(!adm&&!cm)?'':(S.ufSite||'');
   const us=all.filter(u=>(!fco||(fco==='__none'?!comps().some(c=>c.id===u.companyId):u.companyId===fco))&&(!fs||u.site===fs));
   if(S.pinUnit&&S.units[S.pinUnit]&&visU(S.units[S.pinUnit])&&!us.some(u=>u.id===S.pinUnit)){S.ufCo='';S.ufSite='';S.pinUnit=null;saveUf();return vUnit()}
   S.pinUnit=null;
   if(!S.units[S.unit]||!us.some(u=>u.id===S.unit))S.unit=us[0]?.id||null;
-  const side=`<aside class="side"><div class="sideh"><h3>Unit</h3>${can('unitEdit')?'<button class="btn sm" data-act="newunit">+ Unit</button>':''}</div>${unitFilter()}${adm||cm?`<small class="mute ufc">${us.length} dari ${all.length} unit</small>`:''}${us.map(u=>{const n=schedule(u,{count:1})[0];return`<a class="item ${u.id===S.unit?'on':''}" href="#unit-${esc(u.id)}"><b>${esc(u.code)}</b>${isAdm()?`<small class="coz">${esc(coName(u.companyId)||'Belum ada perusahaan')}</small>`:''}<small>${esc(u.type)} · ${esc(u.model)}</small><small class="sn">S/N ${esc(u.sn||'—')}${u.site?' · '+esc(u.site):''}</small>${n?`${esc(n.name)} · ${pill(n)}`:''}</a>`}).join('')||`<p class="mute" style="padding:0 6px">${all.length?'Tidak ada unit untuk pilihan ini.':'Belum ada unit.'}</p>`}</aside>`;
+  const side=`<aside class="side"><div class="sideh"><h3>Unit</h3>${can('unitEdit')?'<button class="btn sm" data-act="newunit">+ Unit</button>':''}</div>${unitFilter()}${adm||cm?`<small class="mute ufc">${us.length} dari ${all.length} unit</small>`:''}${us.map(u=>{const n=schedule(u,{count:1})[0];return`<a class="item ${u.id===S.unit?'on':''}" href="#unit-${esc(u.id)}"><b>${esc(u.code)}</b>${multiCo()?`<small class="coz">${esc(coName(u.companyId)||'Belum ada perusahaan')}</small>`:''}<small>${esc(u.type)} · ${esc(u.model)}</small><small class="sn">S/N ${esc(u.sn||'—')}${u.site?' · '+esc(u.site):''}</small>${n?`${esc(n.name)} · ${pill(n)}`:''}</a>`}).join('')||`<p class="mute" style="padding:0 6px">${all.length?'Tidak ada unit untuk pilihan ini.':'Belum ada unit.'}</p>`}</aside>`;
   const u=S.units[S.unit];
   return`<div class="split">${side}<section>${u?unitDetail(u):`<div class="card empty"><h2>Belum ada unit</h2><p>Tambah unit alat berat, pilih paket Service-nya, lalu masukkan hourmeter.</p>${can('unitEdit')?'<button class=\"btn\" data-act=\"newunit\">Tambah unit</button>':''} ${can('sample')?'<button class=\"btn g\" data-act=\"sample\">Isi data contoh</button>':''}</div>`}</section></div>`;
 }
@@ -812,7 +833,7 @@ function unitDetail(u){
   <label>Serial No<input id="f-${B}sn" data-bind="${B}sn" value="${esc(u.sn)}"></label>
   <label>Kode unit<input id="f-${B}code" data-bind="${B}code" value="${esc(u.code)}"></label>
   <label>Jenis<input id="f-${B}type" data-bind="${B}type" value="${esc(u.type)}" list="jenis"></label>
-  ${isAdm()?`<label>Perusahaan<select id="f-${B}companyId" data-bind="${B}companyId"><option value="">— belum ada —</option>${comps().map(c=>`<option value="${esc(c.id)}" ${c.id===u.companyId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`:''}<label>Site<input id="f-${B}site" data-bind="${B}site" list="sl-${esc(u.id)}" value="${esc(u.site||'')}" placeholder="Lokasi kerja unit"><datalist id="sl-${esc(u.id)}">${((comps().find(c=>c.id===u.companyId)||{}).sites||[]).map(s=>`<option value="${esc(s)}">`).join('')}</datalist></label><label>Paket Service<select id="f-${B}planId" data-bind="${B}planId"><option value="">— pilih —</option>${plans().map(p=>`<option value="${esc(p.id)}" ${p.id===u.planId?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
+  ${multiCo()?`<label>Perusahaan<select id="f-${B}companyId" data-bind="${B}companyId">${allCo()||!u.companyId?'<option value="">— belum ada —</option>':''}${comps().filter(c=>hasCo(c.id)).map(c=>`<option value="${esc(c.id)}" ${c.id===u.companyId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`:''}<label>Site<input id="f-${B}site" data-bind="${B}site" list="sl-${esc(u.id)}" value="${esc(u.site||'')}" placeholder="Lokasi kerja unit"><datalist id="sl-${esc(u.id)}">${((comps().find(c=>c.id===u.companyId)||{}).sites||[]).map(s=>`<option value="${esc(s)}">`).join('')}</datalist></label><label>Paket Service<select id="f-${B}planId" data-bind="${B}planId"><option value="">— pilih —</option>${plans().map(p=>`<option value="${esc(p.id)}" ${p.id===u.planId?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
   <label>Jam kerja/hari manual<input id="f-${B}rate" type="number" min="0" step="0.5" data-t="n" data-bind="${B}rate" value="${+u.rate||''}" placeholder="Otomatis"></label>
   <button type="button" class="btn x" data-act="delunit" style="justify-self:start">Hapus unit</button></div>
   <datalist id="jenis"><option>Brush Chipper</option><option>Horizontal Grinder</option><option>Mini Skid Steer</option><option>Horizontal Directional Drill</option></datalist>
@@ -955,9 +976,9 @@ function applyImport(){
   const im=S.pimp;if(!im||!im.list)return;let first=null;
   for(const p of im.list){
     let t=p.exId&&S.plans[p.exId];
-    if(t){t.levels=p.levels;t.cumulative=p.cumulative}else{t={id:uid(),companyId:isAdm()?'':myCo(),name:p.name,cumulative:p.cumulative,levels:p.levels};S.plans[t.id]=t}
+    if(t){t.levels=p.levels;t.cumulative=p.cumulative}else{t={id:uid(),companyId:globEd()?'':myCo(),name:p.name,cumulative:p.cumulative,levels:p.levels};S.plans[t.id]=t}
     persist('plans',t.id);first=first||t.id;
-    for(const l of p.levels)for(const a of l.activities)for(const x of a.parts){const pn=clean(x.pn),n=clean(x.name);if(!pn||!n)continue;const co=isAdm()?'':myCo(),k=ckey(pn,co),rs=CAT?CAT.by.get(PK(pn)):null;if(S.cparts[k]||(rs&&rs.some(r=>r.n)&&(rs.some(r=>r.p)||!(+x.price))))continue;S.cparts[k]={id:k,pn,n,co,p:+x.price||0,u:clean(x.unit)||'pcs',m:'',updated:new Date().toISOString()};persist('cparts',k)}
+    for(const l of p.levels)for(const a of l.activities)for(const x of a.parts){const pn=clean(x.pn),n=clean(x.name);if(!pn||!n)continue;const co=allCo()?'':myCo(),k=ckey(pn,co),rs=CAT?CAT.by.get(PK(pn)):null;if(S.cparts[k]||(rs&&rs.some(r=>r.n)&&(rs.some(r=>r.p)||!(+x.price))))continue;S.cparts[k]={id:k,pn,n,co,p:+x.price||0,u:clean(x.unit)||'pcs',m:'',updated:new Date().toISOString()};persist('cparts',k)}
   }
   S.pmsg=`Import selesai: ${im.list.filter(p=>!p.exId).length} paket baru, ${im.list.filter(p=>p.exId).length} paket diganti isinya.`;S.pimp=null;if(first)S.plan=first;pnKey=null;
 }
@@ -984,7 +1005,7 @@ function planView(p){
 }
 function planEd(p){
   const B='plans.'+p.id+'.',used=units().filter(u=>u.planId===p.id).map(u=>esc(u.code)),ls=[...(p.levels||[])].sort((a,b)=>a.interval-b.interval);
-    return`<div class="card"><label>Nama paket${inp(B+'name',p.name)}</label>${isAdm()?`<label style="margin-top:10px">Pemilik paket<select id="f-${B}companyId" data-bind="${B}companyId"><option value="">Umum — semua perusahaan</option>${comps().map(c=>`<option value="${esc(c.id)}" ${c.id===p.companyId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`:''}
+    return`<div class="card"><label>Nama paket${inp(B+'name',p.name)}</label>${multiCo()?`<label style="margin-top:10px">Pemilik paket<select id="f-${B}companyId" data-bind="${B}companyId">${globEd()||!p.companyId?'<option value="">Umum — semua perusahaan</option>':''}${comps().filter(c=>hasCo(c.id)).map(c=>`<option value="${esc(c.id)}" ${c.id===p.companyId?'selected':''}>${esc(c.name)}</option>`).join('')}</select></label>`:''}
   <label class="chk"><input type="checkbox" id="f-${B}cumulative" data-bind="${B}cumulative" data-t="b" ${p.cumulative!==false?'checked':''}><span><b>Service kumulatif</b> — Service besar ikut mengerjakan aktivitas Service kecil yang jatuh di jam yang sama (mis. Service 1000 = Service 250 + Service 500 + Service 1000).</span></label>
   <p class="note">Dipakai oleh: ${used.join(', ')||'belum ada unit'}</p>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><button class="btn g sm" data-act="dupplan">Duplikat paket</button><button class="btn g sm" data-act="pexp">Export paket ini</button><button class="btn x" data-act="delplan">Hapus paket</button></div></div>
@@ -1088,8 +1109,8 @@ function updatePnList(){
   el.innerHTML=[...seen.values()].join('');
 }
 const ckey=(pn,co)=>'p_'+(co?co+'_':'')+PK(pn).replace(/[^A-Za-z0-9_\-.~:@+]/g,'_');
-const cpGet=pn=>(myCo()&&S.cparts[ckey(pn,myCo())])||S.cparts[ckey(pn)];
-const visCp=c=>isAdm()||!c.co||c.co===myCo();
+const cpGet=pn=>(myCo()&&S.cparts[ckey(pn,myCo())])||myCos().map(c=>S.cparts[ckey(pn,c)]).find(Boolean)||S.cparts[ckey(pn)];
+const visCp=c=>allCo()||!c.co||hasCo(c.co);
 function ctxModels(){if(S.view==='unit'&&S.units[S.unit])return[S.units[S.unit].model].filter(Boolean);if(S.view==='paket'&&S.plans[S.plan])return[...new Set(units().filter(u=>u.planId===S.plan).map(u=>u.model).filter(Boolean))];return[]}
 function catFill(path,val){
   if(!path.endsWith('.pn')||!clean(val))return;const c=cpGet(val),rs=CAT?CAT.by.get(PK(val)):null;if(!c&&!rs)return;
@@ -1101,7 +1122,7 @@ function catFill(path,val){
 function learnPart(path){
   const m=/^(.*)\.(pn|name|price|unit)$/.exec(path);if(!m)return;const x=getPath(m[1]);if(!x||typeof x!=='object')return;
   const pn=clean(x.pn),n=clean(x.name);if(!pn||!n)return;
-  const co=isAdm()?'':myCo(),k=ckey(pn,co),c=S.cparts[k],rs=CAT?CAT.by.get(PK(pn)):null,p=+x.price||0,u=clean(x.unit)||'pcs';
+  const co=allCo()?'':myCo(),k=ckey(pn,co),c=S.cparts[k],rs=CAT?CAT.by.get(PK(pn)):null,p=+x.price||0,u=clean(x.unit)||'pcs';
   if(!c&&rs&&rs.some(r=>r.n)&&(rs.some(r=>r.p)||!p))return;
   if(c&&c.n===n&&+c.p===p&&c.u===u)return;
   S.cparts[k]={id:k,pn,n,p,u,co,m:ctxModels().join(', ')||(c&&c.m)||'',updated:new Date().toISOString()};
@@ -1175,7 +1196,7 @@ function invCard(){
 }
 function vUsers(){
   const cfg=S.config.users||{},cs=comps(),all=Object.values(S.units),A=accs();
-  const nU=id=>all.filter(u=>u.companyId===id).length,nA=id=>A.filter(a=>a.company===id).length,orphan=all.filter(u=>!u.companyId||!cs.some(c=>c.id===u.companyId)).length;
+  const nU=id=>all.filter(u=>u.companyId===id).length,nA=id=>A.filter(a=>accHas(a,id)).length,orphan=all.filter(u=>!u.companyId||!cs.some(c=>c.id===u.companyId)).length;
   const roleOpt=(sel)=>Object.entries(ROLES).map(([k,v])=>`<option value="${k}" ${sel===k?'selected':''}>${v}</option>`).join('');
   const coOpt=(sel)=>`<option value="">— pilih perusahaan —</option>${cs.map(c=>`<option value="${esc(c.id)}" ${sel===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}`;
   const row=a=>{
@@ -1191,7 +1212,7 @@ function vUsers(){
   <form data-form="accadd" class="lform"><div class="form"><label>Nama pengguna (untuk masuk)<input name="user" autocapitalize="none" spellcheck="false" required minlength="3" placeholder="mis. andi.gpa atau email"></label><label>Email<input name="email" type="email" required autocapitalize="none" spellcheck="false" placeholder="mis. andi@gpa.co.id"></label><label>Nama tampilan<input name="name" placeholder="mis. Andi"></label><label>Peran<select name="role">${roleOpt('co')}</select></label><label>Perusahaan (wajib untuk Customer; kosongkan untuk Admin/Dealer Supervisor)<select name="company">${coOpt('')}</select></label><label>PIN awal (min. 4 karakter)${pw('pin','new-password','required minlength="4"')}</label></div><button class="btn">Tambah pengguna</button></form>
   <p class="msg ${S.umsgE?'e':''}">${esc(S.umsg||'')}</p>${invCard()}
   <div class="dsec"><h3 style="margin-top:8px">Perusahaan</h3>
-  ${cs.length?`<div class="scroll"><table class="cotab"><thead><tr><th rowspan="2">Nama perusahaan</th><th rowspan="2" class="r">Site</th><th rowspan="2" class="r">Unit</th><th colspan="2" class="c">Pengguna</th></tr><tr><th class="r">Cust Mgr</th><th class="r">Cust Opr</th></tr></thead><tbody>${cs.map((c,ix)=>S.editCo===c.id?`<tr><td colspan="5" class="coed"><form data-form="coedit" data-id="${esc(c.id)}" class="lform"><label>Nama perusahaan<input name="cname" value="${esc(c.name)}" required></label><div><small class="mute">Site (lokasi kerja unit) — kosongkan isian untuk menghapus site</small><div class="sites">${(c.sites||[]).map(s=>`<input name="site" value="${esc(s)}" aria-label="Site">`).join('')}<input name="site" placeholder="+ Tambah site" aria-label="Site baru"></div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Simpan</button><button type="button" class="btn g" data-act="cocancel">Batal</button>${nU(c.id)||nA(c.id)?'<small class="mute" style="align-self:center">Perusahaan yang masih punya unit atau pengguna tidak bisa dihapus.</small>':`<button type="button" class="btn x" data-act="codel" data-id="${esc(c.id)}">Hapus perusahaan</button>`}</div></form></td></tr>`:`<tr><td><div class="con"><span>${ix+1}.</span><b>${esc(c.name)}</b><button type="button" class="lnk sm2" data-act="coedit" data-id="${esc(c.id)}">Edit</button></div>${(c.sites||[]).length?`<small class="mute">${(c.sites||[]).map(esc).join(' · ')}</small>`:''}</td><td class="r">${(c.sites||[]).length}</td><td class="r">${nU(c.id)}</td><td class="r">${A.filter(a=>a.company===c.id&&a.role==='cm').length}</td><td class="r">${A.filter(a=>a.company===c.id&&a.role==='co').length}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Belum ada perusahaan.</p>'}
+  ${cs.length?`<div class="scroll"><table class="cotab"><thead><tr><th rowspan="2">Nama perusahaan</th><th rowspan="2" class="r">Site</th><th rowspan="2" class="r">Unit</th><th colspan="2" class="c">Pengguna</th></tr><tr><th class="r">Cust Mgr</th><th class="r">Cust Opr</th></tr></thead><tbody>${cs.map((c,ix)=>S.editCo===c.id?`<tr><td colspan="5" class="coed"><form data-form="coedit" data-id="${esc(c.id)}" class="lform"><label>Nama perusahaan<input name="cname" value="${esc(c.name)}" required></label><div><small class="mute">Site (lokasi kerja unit) — kosongkan isian untuk menghapus site</small><div class="sites">${(c.sites||[]).map(s=>`<input name="site" value="${esc(s)}" aria-label="Site">`).join('')}<input name="site" placeholder="+ Tambah site" aria-label="Site baru"></div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn">Simpan</button><button type="button" class="btn g" data-act="cocancel">Batal</button>${nU(c.id)||nA(c.id)?'<small class="mute" style="align-self:center">Perusahaan yang masih punya unit atau pengguna tidak bisa dihapus.</small>':`<button type="button" class="btn x" data-act="codel" data-id="${esc(c.id)}">Hapus perusahaan</button>`}</div></form></td></tr>`:`<tr><td><div class="con"><span>${ix+1}.</span><b>${esc(c.name)}</b><button type="button" class="lnk sm2" data-act="coedit" data-id="${esc(c.id)}">Edit</button></div>${(c.sites||[]).length?`<small class="mute">${(c.sites||[]).map(esc).join(' · ')}</small>`:''}</td><td class="r">${(c.sites||[]).length}</td><td class="r">${nU(c.id)}</td><td class="r">${A.filter(a=>accHas(a,c.id)&&a.role==='cm').length}</td><td class="r">${A.filter(a=>accHas(a,c.id)&&a.role==='co').length}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Belum ada perusahaan.</p>'}
   ${orphan?`<p class="msg e">${orphan} unit belum punya perusahaan — atur di Data unit (menu Unit &amp; Hourmeter) agar terlihat oleh customer.</p>`:''}
   <h3 style="margin-top:14px">Tambah perusahaan</h3><form data-form="coadd" class="coadd"><label>Nama perusahaan<input name="cname" required placeholder="mis. PT Hijau Lestari"></label><label>Site<input name="site" placeholder="mis. Timika, Merauke (pisahkan dengan koma)"></label><button class="btn">Tambah</button></form></div>
   <div class="dsec"><h3 style="margin-top:8px">Alamat aplikasi</h3><form data-form="appurl" class="lform inl"><label>Alamat yang dipakai pengguna untuk membuka aplikasi (ikut dikirim di undangan)<input name="url" type="url" value="${esc((S.config.users||{}).appUrl||appUrl())}" placeholder="mis. https://namaanda.github.io/Fleet-Mgmt/"></label><button class="btn g">Simpan</button></form></div>
@@ -1268,6 +1289,7 @@ function setPath(path,val){
   if(!dr)persist(kind,id);
 }
 main.addEventListener('change',e=>{
+  {const pk=e.target.closest('details.copk');if(pk){const f=e.target.form,all=pk.querySelector('input[name=allco]').checked,sel=[...pk.querySelectorAll('input[name=cos]:checked')].map(x=>x.value);const l=pk.querySelector('.copl');if(l)l.hidden=all;pk.querySelector('[data-copl]').textContent=coPickLab(sel,all);return}}
   const t=e.target;if(t.id==='lrole'){S.lrole=t.value;const fm=t.form,nm=fm&&fm.elements.name?fm.elements.name.value:'';render();const ni=main.querySelector('form[data-form=login] input[name=name]');if(ni)ni.value=nm;return}
   if(t.dataset.cname){if(!can('users'))return;const c=comps().find(x=>x.id===t.dataset.cname),v=t.value.trim();if(c&&v){c.name=v.slice(0,80);persist('config','users');S.umsg='Nama perusahaan disimpan.';S.umsgE=0;render()}return}
   if(t.id==='catfile'){impFile(t.files&&t.files[0]);return}
@@ -1290,7 +1312,7 @@ main.addEventListener('change',e=>{
   if(t.dataset.pick){const d=S[t.dataset.pick];if(!d)return;if(t.value==='__other'){d.other=true;if(/^Service \d+$/.test(normPm(d.name)))d.name=''}else if(t.value){d.other=false;const u=S.units[d.unit],pl=u&&S.plans[u.planId];d.name='Service '+t.value;d.activities=fromPlan(pl,d.name);d.activities.forEach(a=>S.exp.add(a.id))}if(ptr)pendRender=true;else render();return}
   const p=t.dataset.bind;if(!p)return;
   {const mm=/^units\.([^.]+)\.(code|type|model|sn|planId|rate|companyId|site)$/.exec(p),mp=/^units\.([^.]+)\.pmLog\.([^.]+)\./.exec(p);
-   if((mm&&(!can('unitEdit')||(mm[2]==='companyId'&&!isAdm())||!visU(S.units[mm[1]])))||(/^plans\./.test(p)&&!canEditPlan(S.plans[p.split('.')[1]]))||(mp&&!canRec(((S.units[mp[1]]||{}).pmLog||[]).find(x=>x.id===mp[2])))){status('Peran Anda tidak memiliki akses untuk mengubah data ini',1);render();return}}
+   if((mm&&(!can('unitEdit')||(mm[2]==='companyId'&&(!multiCo()||!(t.value?hasCo(t.value):allCo())))||!visU(S.units[mm[1]])))||(/^plans\./.test(p)&&(!canEditPlan(S.plans[p.split('.')[1]])||(/\.companyId$/.test(p)&&!(t.value?hasCo(t.value):globEd()))))||(mp&&!canRec(((S.units[mp[1]]||{}).pmLog||[]).find(x=>x.id===mp[2])))){status('Peran Anda tidak memiliki akses untuk mengubah data ini',1);render();return}}
   let v=t.dataset.t==='b'?t.checked:t.dataset.t==='n'?(t.value===''?0:+t.value):t.value;
   if(p.endsWith('.interval')){v=Math.round(v);if(!(v>0)){render();return}}
   setPath(p,v);if(p.endsWith('.planId'))S.draft=null;
@@ -1356,7 +1378,7 @@ const A={
   hz:b=>{S.hz=+b.dataset.d},
   tog:b=>{const k=b.dataset.k;S.open.has(k)?S.open.delete(k):S.open.add(k)},
   sample:()=>{const d=sampleData();for(const k of ['plans','units'])for(const [id,o] of Object.entries(d[k])){if(!S[k][id]){S[k][id]=o;persist(k,id)}}},
-  newunit:()=>{const u={id:uid(),companyId:isAdm()?'':myCo(),code:'UNIT-'+(units().length+1),type:'',model:'',sn:'',planId:plans()[0]?.id||'',rate:0,hmLog:[],pmLog:[]};S.units[u.id]=u;S.unit=u.id;S.view='unit';persist('units',u.id)},
+  newunit:()=>{const u={id:uid(),companyId:allCo()?(S.ufCo&&S.ufCo!=='__none'&&hasCo(S.ufCo)?S.ufCo:''):myCo(),code:'UNIT-'+(units().length+1),type:'',model:'',sn:'',planId:plans()[0]?.id||'',rate:0,hmLog:[],pmLog:[]};S.units[u.id]=u;S.unit=u.id;S.view='unit';persist('units',u.id)},
   selunit:b=>{S.unit=b.dataset.id;S.editHm=null;S.svcOpen=false;S.draft=null;S.msg={};S.editPm=null;S.edraft=null},
   delunit:b=>{if(!arm(b))return 0;delete S.units[S.unit];persist('units',S.unit);S.unit=null},
   delhm:b=>{const u=S.units[S.unit],x=(u.hmLog||[]).find(y=>y.id===b.dataset.id);if(!canRec(x)){S.msg={hm:'Data ini diinput oleh '+ownerTxt(x)+' — tidak bisa dihapus oleh Customer Operation.',hmE:1};return}sv=x&&(u.pmLog||[]).filter(e=>e.date===x.date);if(sv&&sv.length){S.msg={hm:`HM ${fd(pd(x.date))} tersambung dengan Riwayat Service (${sv.map(e=>svc(e.name)).join(', ')}). Ubah lewat Edit, atau hapus catatan Service-nya dulu.`,hmE:1};return}if(!arm(b))return 0;u.hmLog=u.hmLog.filter(y=>y.id!==b.dataset.id);persist('units',u.id)},
@@ -1379,7 +1401,7 @@ const A={
   pimpapply:()=>{applyImport()},
   pimpcancel:()=>{S.pimp=null;S.pmsg=''},
   eye:b=>{const i=b.previousElementSibling;if(!i)return 0;const show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'Sembunyi':'Lihat';b.setAttribute('aria-pressed',show);b.setAttribute('aria-label',show?'Sembunyikan PIN':'Tampilkan PIN');i.focus();return 0},
-  codel:b=>{if(!can('users'))return;const cfg=S.config.users;if(Object.values(S.units).some(u=>u.companyId===b.dataset.id)||accs().some(a=>a.company===b.dataset.id))return;if(!arm(b))return 0;cfg.companies=cfg.companies.filter(c=>c.id!==b.dataset.id);S.editCo=null;persist('config','users')},
+  codel:b=>{if(!can('users'))return;const cfg=S.config.users;if(Object.values(S.units).some(u=>u.companyId===b.dataset.id)||accs().some(a=>accHas(a,b.dataset.id)))return;if(!arm(b))return 0;cfg.companies=cfg.companies.filter(c=>c.id!==b.dataset.id);S.editCo=null;persist('config','users')},
   coedit:b=>{S.editCo=b.dataset.id;S.umsg=''},
   cocancel:()=>{S.editCo=null},
   invcopy:b=>{const t=($('#invt')||{}).textContent||'';try{navigator.clipboard.writeText(t).then(()=>{b.textContent='Tersalin'},()=>{b.textContent='Salin manual'})}catch(e){b.textContent='Salin manual'}return 0},
@@ -1413,9 +1435,9 @@ const A={
   daddpart:b=>{const a=S[b.dataset.d].activities.find(x=>x.id===b.dataset.a);a.parts.push({id:uid(),pn:'',name:'',qty:1,unit:'pcs',price:0})},
   ddelpart:b=>{const a=S[b.dataset.d].activities.find(x=>x.id===b.dataset.a);a.parts=a.parts.filter(x=>x.id!==b.dataset.p)},
   delpm:b=>{const u=S.units[S.unit];if(!canRec((u.pmLog||[]).find(x=>x.id===b.dataset.id)))return;if(!arm(b))return 0;u.pmLog=u.pmLog.filter(x=>x.id!==b.dataset.id);persist('units',u.id)},
-  newplan:()=>{const p={id:uid(),companyId:isAdm()?'':myCo(),name:'Paket Service baru',cumulative:true,levels:[{id:uid(),interval:250,activities:[]}]};S.plans[p.id]=p;S.plan=p.id;S.view='paket';persist('plans',p.id)},
+  newplan:()=>{const p={id:uid(),companyId:globEd()?'':myCo(),name:'Paket Service baru',cumulative:true,levels:[{id:uid(),interval:250,activities:[]}]};S.plans[p.id]=p;S.plan=p.id;S.view='paket';persist('plans',p.id)},
   selplan:b=>{S.plan=b.dataset.id},
-  dupplan:()=>{const src=curPlan();if(!src)return;const p=structuredClone(src);p.id=uid();if(!isAdm())p.companyId=myCo();p.name+=' (salinan)';S.plans[p.id]=p;S.plan=p.id;persist('plans',p.id)},
+  dupplan:()=>{const src=curPlan();if(!src)return;const p=structuredClone(src);p.id=uid();if(p.companyId?!hasCo(p.companyId):!globEd())p.companyId=myCo();p.name+=' (salinan)';S.plans[p.id]=p;S.plan=p.id;persist('plans',p.id)},
   delplan:b=>{if(!arm(b))return 0;delete S.plans[S.plan];persist('plans',S.plan);S.plan=null},
   addlvl:()=>{const p=curPlan(),mx=Math.max(0,...(p.levels||[]).map(l=>+l.interval));(p.levels||(p.levels=[])).push({id:uid(),interval:mx?mx*2:250,activities:[]});persist('plans',p.id)},
   dellvl:b=>{if(!arm(b))return 0;const p=curPlan();p.levels=p.levels.filter(l=>l.id!==b.dataset.l);persist('plans',p.id)},
@@ -1424,7 +1446,7 @@ const A={
   addpart:b=>{const p=curPlan(),a=findA(p,b.dataset.l,b.dataset.a),id=uid();(a.parts||(a.parts=[])).push({id,pn:'',name:'',qty:1,unit:'pcs',price:0});persist('plans',p.id);render();document.getElementById(`f-plans.${p.id}.levels.${b.dataset.l}.activities.${a.id}.parts.${id}.pn`)?.focus();return 0},
   delpart:b=>{if(!arm(b))return 0;const p=curPlan(),a=findA(p,b.dataset.l,b.dataset.a);a.parts=a.parts.filter(x=>x.id!==b.dataset.p);persist('plans',p.id)},
 };
-document.addEventListener('click',e=>{const lk=e.target.closest('a[href^="#"]');if(lk){if(S.fuOpen){S.fuOpen=false;const d=$('#fu');if(d)d.open=false}return}if(S.fuOpen&&!e.target.closest('#fu')){S.fuOpen=false;const d=$('#fu');if(d)d.open=false}if(e.target.matches('input[data-slot],input[data-bl],input[data-bldate]'))return;const b=e.target.closest('[data-act]');if(!b||!A[b.dataset.act])return;e.preventDefault();const ac=b.dataset.act;if(!SESS&&!['logout','forgot','eye','av','sbreload'].includes(ac))return;if(AP[ac]&&!can(AP[ac])){status('Peran Anda tidak memiliki akses untuk aksi ini',1);return}if(AP[ac]==='planEdit'&&!['newplan','dupplan'].includes(ac)&&!canEditPlan(curPlan())){status('Paket ini milik Admin/perusahaan lain — duplikat dulu untuk mengubahnya',1);return}if(A[b.dataset.act](b)!==0)render()});
+document.addEventListener('click',e=>{document.querySelectorAll('details.copk[open]').forEach(d=>{if(!d.contains(e.target))d.open=false});const lk=e.target.closest('a[href^="#"]');if(lk){if(S.fuOpen){S.fuOpen=false;const d=$('#fu');if(d)d.open=false}return}if(S.fuOpen&&!e.target.closest('#fu')){S.fuOpen=false;const d=$('#fu');if(d)d.open=false}if(e.target.matches('input[data-slot],input[data-bl],input[data-bldate]'))return;const b=e.target.closest('[data-act]');if(!b||!A[b.dataset.act])return;e.preventDefault();const ac=b.dataset.act;if(!SESS&&!['logout','forgot','eye','av','sbreload'].includes(ac))return;if(AP[ac]&&!can(AP[ac])){status('Peran Anda tidak memiliki akses untuk aksi ini',1);return}if(AP[ac]==='planEdit'&&!['newplan','dupplan'].includes(ac)&&!canEditPlan(curPlan())){status('Paket ini milik Admin/perusahaan lain — duplikat dulu untuk mengubahnya',1);return}if(A[b.dataset.act](b)!==0)render()});
 main.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr[data-act]')){e.preventDefault();A.tog(e.target);render()}});
 window.addEventListener('afterprint',()=>{delete document.body.dataset.print;$('#printzone').innerHTML=''});
 window.addEventListener('storage',e=>{
