@@ -200,6 +200,12 @@ pre,.scroll{overflow-x:auto}
 .lnk.sm2{text-decoration:none;border:1px solid #c9ced6;background:#fff;color:var(--ink);border-radius:8px;padding:6px 12px;font-size:14px}
 .lnk.sm2:hover{background:var(--soft)}
 .blbt{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}.blbt .btn{min-width:84px}
+
+.ckc{width:auto;min-width:120px;text-align:left}
+.ckl{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--ink);cursor:pointer;margin:2px 0;white-space:nowrap}
+.ckl.dis{opacity:.45;cursor:not-allowed}.ckl.dis input{cursor:not-allowed}
+span.pill.ok{background:#e5f4ea;color:#1d6b3a;border-color:#b7dfc4}
+tr.rw.off .ckc{opacity:1}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -719,11 +725,12 @@ function schedule(u,{maxDays=null,count=null,withOff=false}={}){
   let k,off=0;
   if(sc){const nw=pmh.filter(x=>x>(+sc.pmAt||0));k=nw.length?Math.max(0,Math.round((Math.max(...nw)-sc.hm)/b)+1):0;off=sc.iv-sc.hm}
   else k=pmh.length?Math.round(Math.max(...pmh)/b)+1:Math.floor(st.hm/b)+1;
-  const out=[],t0=today(),offS=new Set((u.skipSlots||[]).map(Number));
+  const out=[],t0=today(),offS=new Set((u.skipSlots||[]).map(Number)),doneS=new Set((u.doneSlots||[]).map(Number));
   for(let i=0;i<(maxDays?20000:500);i++,k++){
     const h=sc?sc.hm+k*b:k*b,L=levelsAt(plan,h+off);if(!L)continue;
     const date=new Date(+st.date+Math.round((h-st.hm)/st.rate)*DAY);
     const it={key:u.id+':'+h,unit:u,h,name:L.name,levels:L.levels,cost:costOf(L.levels),date,remain:h-st.hm,late:h<=st.hm,missed:0};
+    if(doneS.has(h)){if(withOff)out.push({...it,off:true,done:true});continue}
     if(offS.has(h)){if(withOff)out.push({...it,off:true});continue}
     if(it.late&&out.length&&out[out.length-1].late&&!out[out.length-1].off){it.missed=out[out.length-1].missed+1;out.pop()}
     out.push(it);
@@ -748,7 +755,7 @@ function backlogItems(u,all){
   if(blMig(u))persist('units',u.id);
   const out=[],t0=today();
   for(const b of (u.backlogs||[])){
-    if(b.done)continue;
+    if(b.done){if(all&&b.doneAt&&Date.now()-Date.parse(b.doneAt)<30*DAY){const bp=b.parts||[],pl=b.plan||{};out.push({key:'bl:'+u.id+':'+b.id,bl:true,eid:b.id,unit:u,h:null,name:'Backlog',desc:b.desc||'',from:b.from||('ditemukan '+(b.date?fd(pd(b.date)):'—')),levels:[{interval:'BL',activities:[{name:'Sparepart backlog',parts:bp}]}],cost:blCost(b),date:pl.date?pd(pl.date):null,off:true,done:true,late:false,missed:0})}continue}
     const pl=b.plan||{},on=!!(pl.on&&pl.date);if(!all&&!on)continue;
     const date=pl.date?pd(pl.date):null,bp=b.parts||[];
     out.push({key:'bl:'+u.id+':'+b.id,bl:true,eid:b.id,unit:u,h:null,name:'Backlog',desc:b.desc||'',from:b.from||('ditemukan '+(b.date?fd(pd(b.date)):'—')),levels:[{interval:'BL',activities:[{name:'Sparepart backlog',parts:bp}]}],cost:blCost(b),date,off:!on,late:on&&date<t0,missed:0});
@@ -771,7 +778,7 @@ function breakdown(ls){
 }
 function schedTable(items,showUnit,ck){
   if(!items.length)return'<p class="mute">Tidak ada Service pada periode ini.</p>';
-  return`<table class="stack"><thead><tr>${ck?'<th class="ckc">Jadwalkan</th>':''}<th>Perkiraan tanggal</th>${showUnit?'<th>Unit</th>':''}<th>Service</th><th class="r">HM target</th><th class="r">Sisa jam</th><th class="r">Budget</th></tr></thead><tbody>${items.map(it=>{const on=S.open.has(it.key);return`<tr class="rw ${on?'on':''} ${it.off?'off':''}" data-act="tog" data-k="${esc(it.key)}" tabindex="0" aria-expanded="${on}">${ck?`<td class="ckc">${it.bl?`<input type="checkbox" data-bl="${esc(it.eid)}" data-u="${esc(it.unit.id)}" ${it.off?'':'checked'} aria-label="Jadwalkan backlog">`:`<input type="checkbox" data-slot="${it.h}" data-u="${esc(it.unit.id)}" ${it.off?'':'checked'} aria-label="Jadwalkan ${esc(it.name)} @ ${num(it.h)}">`}</td>`:''}<td>${it.bl&&ck?`<input type="date" class="bld" data-bldate="${esc(it.eid)}" data-u="${esc(it.unit.id)}" value="${it.date?iso(it.date):''}" aria-label="Tanggal rencana backlog">`:`<b>${it.date?fd(it.date):'—'}</b>`}<br>${it.off&&!it.bl?'<span class="pill">Take out</span>':pill(it)}</td>${showUnit?`<td><a class="ulnk" href="#unit-${esc(it.unit.id)}"><b>${esc(it.unit.code)}</b></a><small>${esc(it.unit.type)} · ${esc(it.unit.model)}</small>${it.unit.sn?`<small>S/N ${esc(it.unit.sn)}</small>`:''}</td>`:''}<td><span class="pm ${it.bl?'pbl':''}">${esc(it.name)}</span>${it.bl?`<small>${esc(it.desc||'Sparepart backlog')}</small><small>dari ${esc(it.from)}</small>`:''}${it.missed?`<small>${it.missed} slot Service sebelumnya terlewat</small>`:''}</td><td class="r">${it.bl?'—':num(it.h)}</td><td class="r">${it.bl?'—':it.late?'−'+num(-it.remain):num(it.remain)}</td><td class="r"><b>${it.off?'<s class="mute">'+rp(it.cost)+'</s>':rp(it.cost)}</b></td></tr>${on?`<tr class="det"><td colspan="${(showUnit?6:5)+(ck?1:0)}">${breakdown(it.levels)}</td></tr>`:''}`}).join('')}</tbody></table><p class="note">Klik baris untuk melihat segment, part, qty dan harga.${ck?' Hilangkan centang untuk take out Service tertentu — tidak dijadwalkan dan tidak masuk budget. Backlog terbuka ikut tampil: centang dan pilih tanggal rencananya sendiri.':''}</p>`;
+  return`<table class="stack"><thead><tr>${ck?'<th class="ckc">Status</th>':''}<th>Perkiraan tanggal</th>${showUnit?'<th>Unit</th>':''}<th>Service</th><th class="r">HM target</th><th class="r">Sisa jam</th><th class="r">Budget</th></tr></thead><tbody>${items.map(it=>{const on=S.open.has(it.key);return`<tr class="rw ${on?'on':''} ${it.off?'off':''}" data-act="tog" data-k="${esc(it.key)}" tabindex="0" aria-expanded="${on}">${ck?`<td class="ckc"><label class="ckl ${it.done?'dis':''}">${it.bl?`<input type="checkbox" data-bl="${esc(it.eid)}" data-u="${esc(it.unit.id)}" ${it.off||it.done?'':'checked'} ${it.done?'disabled':''} aria-label="Jadwalkan backlog">`:`<input type="checkbox" data-slot="${it.h}" data-u="${esc(it.unit.id)}" ${it.off||it.done?'':'checked'} ${it.done?'disabled':''} aria-label="Jadwalkan ${esc(it.name)} @ ${num(it.h)}">`}<span>Jadwalkan</span></label><label class="ckl"><input type="checkbox" data-done="${it.bl?'bl:'+esc(it.eid):it.h}" data-u="${esc(it.unit.id)}" ${it.done?'checked':''} aria-label="Task selesai"><span>Task selesai</span></label></td>`:''}<td>${it.bl&&ck?`<input type="date" class="bld" data-bldate="${esc(it.eid)}" data-u="${esc(it.unit.id)}" value="${it.date?iso(it.date):''}" ${it.done?'disabled':''} aria-label="Tanggal rencana backlog">`:`<b>${it.date?fd(it.date):'—'}</b>`}<br>${it.done?'<span class="pill ok">✓ Selesai</span>':it.off&&!it.bl?'<span class="pill">Take out</span>':pill(it)}</td>${showUnit?`<td><a class="ulnk" href="#unit-${esc(it.unit.id)}"><b>${esc(it.unit.code)}</b></a><small>${esc(it.unit.type)} · ${esc(it.unit.model)}</small>${it.unit.sn?`<small>S/N ${esc(it.unit.sn)}</small>`:''}</td>`:''}<td><span class="pm ${it.bl?'pbl':''}">${esc(it.name)}</span>${it.bl?`<small>${esc(it.desc||'Sparepart backlog')}</small><small>dari ${esc(it.from)}</small>`:''}${it.missed?`<small>${it.missed} slot Service sebelumnya terlewat</small>`:''}</td><td class="r">${it.bl?'—':num(it.h)}</td><td class="r">${it.bl?'—':it.late?'−'+num(-it.remain):num(it.remain)}</td><td class="r"><b>${it.off?'<s class="mute">'+rp(it.cost)+'</s>':rp(it.cost)}</b></td></tr>${on?`<tr class="det"><td colspan="${(showUnit?6:5)+(ck?1:0)}">${breakdown(it.levels)}</td></tr>`:''}`}).join('')}</tbody></table><p class="note">Klik baris untuk melihat segment, part, qty dan harga.${ck?' Hilangkan centang <b>Jadwalkan</b> untuk take out Service tertentu — tidak dijadwalkan dan tidak masuk budget. Centang <b>Task selesai</b> bila Service atau backlog sudah dikerjakan — keluar dari jadwal &amp; budget, dan centang Jadwalkan otomatis nonaktif. Backlog terbuka ikut tampil: centang dan pilih tanggal rencananya sendiri.':''}</p>`;
 }
 function renderHead(){
   const it=allItems(S.hz),late=it.filter(i=>i.late).length;
@@ -1416,6 +1423,10 @@ main.addEventListener('change',e=>{
   if(t.dataset.bl||t.dataset.bldate){const u=S.units[t.dataset.u],e=(u.backlogs||[]).find(x=>x.id===(t.dataset.bl||t.dataset.bldate));if(!e)return;const pl=e.plan||{};
     if(t.dataset.bl){pl.on=t.checked;if(t.checked&&!pl.date)pl.date=iso(new Date(+today()+7*DAY))}else{pl.date=t.value;pl.on=!!t.value}
     e.plan=pl;persist('units',u.id);render();return}
+  if(t.dataset.done){const u=S.units[t.dataset.u];if(!u)return;const v=t.dataset.done;
+    if(v.startsWith('bl:')){const b=(u.backlogs||[]).find(x=>x.id===v.slice(3));if(!b)return;if(!canRec(b)){status('Backlog ini diinput oleh '+ownerTxt(b)+' — tidak bisa diubah.',1);render();return}b.done=t.checked;b.doneAt=t.checked?new Date().toISOString():undefined;b.ed={...byMe(),at:new Date().toISOString()}}
+    else{const hv=+v,s2=new Set((u.doneSlots||[]).map(Number));t.checked?s2.add(hv):s2.delete(hv);u.doneSlots=[...s2].sort((a,b)=>a-b)}
+    persist('units',u.id);render();return}
   if(t.dataset.slot){const u=S.units[t.dataset.u],hv=+t.dataset.slot,s=new Set((u.skipSlots||[]).map(Number));t.checked?s.delete(hv):s.add(hv);u.skipSlots=[...s].sort((a,b)=>a-b);persist('units',u.id);render();return}
   if(t.dataset.skip){const u=S.units[S.unit],iv=+t.dataset.skip,pl=S.plans[u.planId],sk=new Set((u.skip||[]).map(Number));if(t.checked)sk.delete(iv);else sk.add(iv);
     if((pl.levels||[]).every(l=>sk.has(+l.interval))){t.checked=true;S.msg={sch:'Minimal satu Service harus tetap dipakai.'};render();return}
@@ -1575,7 +1586,7 @@ const A={
   addpart:b=>{const p=curPlan(),a=findA(p,b.dataset.l,b.dataset.a),id=uid();(a.parts||(a.parts=[])).push({id,pn:'',name:'',qty:1,unit:'pcs',price:0});persist('plans',p.id);render();document.getElementById(`f-plans.${p.id}.levels.${b.dataset.l}.activities.${a.id}.parts.${id}.pn`)?.focus();return 0},
   delpart:b=>{if(!arm(b))return 0;const p=curPlan(),a=findA(p,b.dataset.l,b.dataset.a);a.parts=a.parts.filter(x=>x.id!==b.dataset.p);persist('plans',p.id)},
 };
-document.addEventListener('click',e=>{document.querySelectorAll('details.copk[open]').forEach(d=>{if(!d.contains(e.target))d.open=false});const lk=e.target.closest('a[href^="#"]');if(lk){if(S.fuOpen){S.fuOpen=false;const d=$('#fu');if(d)d.open=false}return}if(S.fuOpen&&!e.target.closest('#fu')){S.fuOpen=false;const d=$('#fu');if(d)d.open=false}if(e.target.matches('input[data-slot],input[data-bl],input[data-bldate]'))return;const b=e.target.closest('[data-act]');if(!b||!A[b.dataset.act])return;e.preventDefault();const ac=b.dataset.act;if(!SESS&&!['logout','forgot','eye','av','sbreload'].includes(ac))return;if(AP[ac]&&!can(AP[ac])){status('Peran Anda tidak memiliki akses untuk aksi ini',1);return}if(AP[ac]==='planEdit'&&!['newplan','dupplan'].includes(ac)&&!canEditPlan(curPlan())){status('Paket ini milik Admin/perusahaan lain — duplikat dulu untuk mengubahnya',1);return}if(A[b.dataset.act](b)!==0)render()});
+document.addEventListener('click',e=>{document.querySelectorAll('details.copk[open]').forEach(d=>{if(!d.contains(e.target))d.open=false});const lk=e.target.closest('a[href^="#"]');if(lk){if(S.fuOpen){S.fuOpen=false;const d=$('#fu');if(d)d.open=false}return}if(S.fuOpen&&!e.target.closest('#fu')){S.fuOpen=false;const d=$('#fu');if(d)d.open=false}if(e.target.matches('input[data-slot],input[data-bl],input[data-bldate],input[data-done]')||e.target.closest('td.ckc'))return;const b=e.target.closest('[data-act]');if(!b||!A[b.dataset.act])return;e.preventDefault();const ac=b.dataset.act;if(!SESS&&!['logout','forgot','eye','av','sbreload'].includes(ac))return;if(AP[ac]&&!can(AP[ac])){status('Peran Anda tidak memiliki akses untuk aksi ini',1);return}if(AP[ac]==='planEdit'&&!['newplan','dupplan'].includes(ac)&&!canEditPlan(curPlan())){status('Paket ini milik Admin/perusahaan lain — duplikat dulu untuk mengubahnya',1);return}if(A[b.dataset.act](b)!==0)render()});
 main.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('tr[data-act]')){e.preventDefault();A.tog(e.target);render()}});
 window.addEventListener('afterprint',()=>{delete document.body.dataset.print;$('#printzone').innerHTML=''});
 window.addEventListener('storage',e=>{
