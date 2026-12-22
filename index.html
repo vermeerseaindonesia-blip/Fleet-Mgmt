@@ -164,7 +164,7 @@ pre,.scroll{overflow-x:auto}
 .pcards{display:grid;gap:10px;margin-top:8px}
 .pcard{background:#fff;border:1px solid var(--line);border-left:4px solid var(--y);border-radius:10px;padding:10px 12px 12px}
 .pch{display:flex;align-items:center;gap:10px;margin-bottom:6px}.pch>b{font-size:15px;white-space:nowrap}.pch>span{white-space:nowrap}.pch>span{margin-left:auto;font-size:14px}.pch .btn{padding:6px 10px}
-.pcg{display:grid;grid-template-columns:minmax(150px,1.2fr) minmax(180px,2fr) 90px 100px 160px;gap:8px 10px}
+.pcg{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,2fr) minmax(0,.6fr) minmax(0,.7fr) minmax(0,1.1fr);gap:8px 10px}
 .pcg label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute);min-width:0}
 .pcg input{width:100%;min-width:0;font-size:16px;padding:10px 12px}
 @media(max-width:860px){.pcg{grid-template-columns:repeat(2,minmax(0,1fr))}.pcpn,.pcnm,.pcpr{grid-column:1/-1}}
@@ -190,6 +190,15 @@ pre,.scroll{overflow-x:auto}
 .pch>span{margin-left:0;grid-column:1/-1;grid-row:2;white-space:normal}
 .pch>.btn{grid-column:2;grid-row:1}
 @media(min-width:861px){.pch{grid-template-columns:auto 1fr auto}.pch>span{grid-column:2;grid-row:1;justify-self:end}.pch>.btn{grid-column:3}}
+
+.btn.x{background:#fff;color:var(--ink);border:1px solid #c9ced6;box-shadow:0 1px 0 rgba(0,0,0,.04)}
+.btn.x:hover{background:var(--soft);border-color:#9aa3ae}
+.btn.x[data-act*="del"],.btn.x[data-act="catdel"],.btn.x[data-act="cpdel"],.btn.x[data-act="invdel"]{color:#b42318;border-color:#f0b4ae;background:#fff7f6}
+.btn.x[data-act*="del"]:hover{background:#fdeceb;border-color:#e08b83}
+.btn.x[data-arm]{color:#fff;background:var(--red);border-color:var(--red)}
+.btn.x:disabled{opacity:.5;cursor:not-allowed}
+.lnk.sm2{text-decoration:none;border:1px solid #c9ced6;background:#fff;color:var(--ink);border-radius:8px;padding:6px 12px;font-size:14px}
+.lnk.sm2:hover{background:var(--soft)}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
