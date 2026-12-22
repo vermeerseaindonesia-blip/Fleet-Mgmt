@@ -182,7 +182,7 @@ pre,.scroll{overflow-x:auto}
 .blc{border:1px solid var(--line);border-left:4px solid #d97706;border-radius:10px;padding:10px 12px;background:#fff}
 .blc.done{border-left-color:#16a34a;opacity:.8}
 .blch{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}.blch .pill{margin:0}
-.bld{margin:6px 0;font-weight:600;white-space:pre-wrap}
+.bldesc{margin:6px 0;font-weight:600;white-space:normal;overflow-wrap:anywhere;text-align:left;max-width:none;padding:0}
 .blcf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin-top:6px}
 
 .side .udat{margin-bottom:10px}
@@ -199,6 +199,7 @@ pre,.scroll{overflow-x:auto}
 .btn.x:disabled{opacity:.5;cursor:not-allowed}
 .lnk.sm2{text-decoration:none;border:1px solid #c9ced6;background:#fff;color:var(--ink);border-radius:8px;padding:6px 12px;font-size:14px}
 .lnk.sm2:hover{background:var(--soft)}
+.blbt{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}.blbt .btn{min-width:84px}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -935,9 +936,9 @@ function blSection(u){
   ${d.editId?`<label class="chk" style="margin-top:12px"><input type="checkbox" id="f-bldraft.done" data-bind="bldraft.done" data-t="b" ${d.done?'checked':''}> Backlog selesai ditindaklanjuti</label>`:''}
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn">${d.editId?'Simpan perubahan':'Simpan backlog'}</button><button type="button" class="btn g" data-act="blcancel">Batal</button></div></form>`:'';
   const card=b=>{const ed=canRec(b),pl=b.plan||{},pts=b.parts||[];return`<div class="blc ${b.done?'done':''}"><div class="blch"><span class="pill ${b.done?'':'s'}">${b.done?'Selesai':'Terbuka'}</span><small class="mute">Ditemukan ${b.date?fd(pd(b.date)):'—'}${b.from?' · dari '+esc(b.from):''}</small></div>
-  <p class="bld">${esc(b.desc||'(tanpa uraian)')}</p>
+  <p class="bldesc">${esc(b.desc||'(tanpa uraian)')}</p>
   ${pts.length?`<ul class="blpl">${pts.map(x=>`<li><span>${x.pn?`<span class="pn">${esc(x.pn)}</span> `:''}${esc(x.name||'')} · ${num(+x.qty||0)} ${esc(x.unit||'')}</span><b>${rp((+x.qty||0)*(+x.price||0))}</b></li>`).join('')}<li><span>Total sparepart</span><b>${rp(blCost(b))}</b></li></ul>`:''}
-  <div class="blcf"><label class="chk"><input type="checkbox" id="f-${B}backlogs.${esc(b.id)}.done" data-bind="${B}backlogs.${esc(b.id)}.done" data-t="b" ${b.done?'checked':''} ${ed?'':'disabled'}> Selesai ditindaklanjuti</label>${!b.done?`<small class="mute">${pl.on&&pl.date?'Rencana '+fd(pd(pl.date)):'Belum dijadwalkan'}</small>`:''}<span style="flex:1"></span>${ed?`<button type="button" class="btn x" data-act="bledit" data-b="${esc(b.id)}">Edit</button><button type="button" class="btn x" data-act="bldel" data-b="${esc(b.id)}">Hapus</button>`:''}</div>${stamp(b)}</div>`};
+  <div class="blcf"><label class="chk"><input type="checkbox" id="f-${B}backlogs.${esc(b.id)}.done" data-bind="${B}backlogs.${esc(b.id)}.done" data-t="b" ${b.done?'checked':''} ${ed?'':'disabled'}> Selesai ditindaklanjuti</label>${!b.done?`<small class="mute">${pl.on&&pl.date?'Rencana '+fd(pd(pl.date)):'Belum dijadwalkan'}</small>`:''}</div>${ed?`<div class="blbt"><button type="button" class="btn x" data-act="bledit" data-b="${esc(b.id)}">Edit</button><button type="button" class="btn x" data-act="bldel" data-b="${esc(b.id)}">Hapus</button></div>`:''}${stamp(b)}</div>`};
   return`<div class="card"><div class="rh">${secH('bls','Backlog',sub,o,'in')}<button type="button" class="btn sm ${d&&!d.editId?'g':''}" data-act="${d&&!d.editId?'blcancel':'blnew'}">${d&&!d.editId?'Tutup form':'+ Tambahkan'}</button></div>${op.length&&!o?`<p class="pill s" style="margin-top:8px">${op.length} backlog terbuka</p>`:''}${form}${m.t?`<div class="msg ${m.e?'e':'okm'}">${esc(m.t)}</div>`:''}${o?`<div class="blist">${L.map(card).join('')||'<p class="mute">Belum ada backlog untuk unit ini.</p>'}</div>`:''}</div>`;
 }
 function unitDetail(u){
