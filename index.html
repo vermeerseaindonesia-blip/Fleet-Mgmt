@@ -12,7 +12,7 @@
    PICTURE: the working schedule itself; hazard stripe under a dark header.
    COLOUR and TYPE: equipment yellow on charcoal, concrete grey ground; Barlow Condensed + Barlow.
    LAYOUT: dark header with KPIs, tabs, then the schedule table / editors. */
-:root{color-scheme:light dark;--bg:light-dark(#eceef1,#111317);--card:light-dark(#fff,#1b1e24);--ink:light-dark(#16181c,#e8eaed);--mute:light-dark(#5b616b,#9ba2ac);--line:light-dark(#d8dce1,#2d3139);--soft:light-dark(#f5f6f8,#23272e);--y:#f5b400;--yt:light-dark(#fff4d1,#3a2f0e);--red:light-dark(#c2352a,#ff7466);--redt:light-dark(#fde7e4,#3d1c19);--amb:light-dark(#8a5d00,#f5c24a);--ok:light-dark(#2b7343,#74d095);--okt:light-dark(#e3f3e8,#173022)}
+:root{color-scheme:light;--bg:light-dark(#eceef1,#111317);--card:light-dark(#fff,#1b1e24);--ink:light-dark(#16181c,#e8eaed);--mute:light-dark(#5b616b,#9ba2ac);--line:light-dark(#d8dce1,#2d3139);--soft:light-dark(#f5f6f8,#23272e);--y:#f5b400;--yt:light-dark(#fff4d1,#3a2f0e);--red:light-dark(#c2352a,#ff7466);--redt:light-dark(#fde7e4,#3d1c19);--amb:light-dark(#8a5d00,#f5c24a);--ok:light-dark(#2b7343,#74d095);--okt:light-dark(#e3f3e8,#173022)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
@@ -85,7 +85,7 @@ tr.det>td{background:var(--yt);padding:4px 10px 16px}
 .side{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;display:grid;gap:6px}
 .sideh{display:flex;justify-content:space-between;align-items:center;padding:4px 4px 8px}
 .item{text-align:left;border:1px solid transparent;background:none;color:var(--ink);border-radius:8px;padding:10px;cursor:pointer;font:inherit}
-.item{display:block;text-decoration:none}a.btn{display:inline-flex;align-items:center;text-decoration:none}.ulnk{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}.ulnk:hover{text-decoration-color:var(--y)}.item:hover{background:var(--soft)}.item.on{background:var(--yt);border-color:var(--y)}
+.item{display:block;text-decoration:none}a.btn{display:inline-flex;align-items:center;text-decoration:none}.ulnk{color:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px}.ulnk:hover{text-decoration-color:var(--y)}.item:hover{background:var(--soft)}.item.on{background:#ffe8a3;border:1.5px solid #e0a300;box-shadow:0 2px 6px rgba(160,110,0,.18)}.item.on small{color:#4a4f57}
 .item b{font-family:"Barlow Condensed";font-size:20px;display:block}.item small{display:block;color:var(--mute)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:14px}
 .stats div{background:var(--soft);border-radius:10px;padding:12px}
