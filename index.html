@@ -208,6 +208,10 @@ span.pill.ok{background:#e5f4ea;color:#1d6b3a;border-color:#b7dfc4}
 tr.rw.off .ckc{opacity:1}
 
 @media(max-width:600px){.stack td details.rinci>:not(summary){margin-inline-start:-8em;width:calc(100% + 8em);box-sizing:border-box}}
+
+@media(max-width:600px){.stack td>.nt,.stack td>.stamp{margin-inline-start:-8em;width:calc(100% + 8em);box-sizing:border-box}
+.stack td>.nt{margin-top:8px}.stack td>.stamp{margin-inline-start:-112px;width:calc(100% + 112px)}
+.stack td.acts{padding-inline-start:0;display:flex;justify-content:flex-end;gap:8px;margin-top:6px}.stack td.acts::before{display:none}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
@@ -877,7 +881,7 @@ function draftEd(key,u,plan){
 function pmRow(u,e,B,plan){
   if(S.editPm===e.id&&S.edraft)return`<tr class="det"><td colspan="5"><form data-form="edraft" data-id="${esc(u.id)}" style="padding:8px 0">${draftEd('edraft',u,plan)}</form></td></tr>`;
   const acts=e.activities||[];
-  return`<tr><td>${fd(pd(e.date))}</td><td><span class="pm">${esc(svc(e.name))}</span>${e.cost?`<small>${rp(e.cost)}</small>`:''}</td><td class="r">${num(e.hm)}</td><td>${acts.length?`<details class="rinci"><summary>Rincian ${acts.reduce((s,a)=>s+(a.parts||[]).length,0)} part</summary>${breakdown([{interval:'',activities:acts}]).replace('<h4>Service  <span>','<h4>Total <span>')}</details>`:''}${e.note?`<div class="nt"><b>Catatan</b>${esc(e.note)}</div>`:''}${!e.note&&!acts.length?'<span class="mute">—</span>':''}${stamp(e)}</td><td class="r">${canRec(e)?`<button class="btn x" data-act="editpm" data-id="${esc(e.id)}">Edit</button><button class="btn x" data-act="delpm" data-id="${esc(e.id)}">Hapus</button>`:`<small class="mute" title="Diinput oleh ${esc(ownerTxt(e))}">🔒 ${esc(ROLES[(e.by||{}).role]||'Admin/CM')}</small>`}</td></tr>`;
+  return`<tr><td>${fd(pd(e.date))}</td><td><span class="pm">${esc(svc(e.name))}</span>${e.cost?`<small>${rp(e.cost)}</small>`:''}</td><td class="r">${num(e.hm)}</td><td>${acts.length?`<details class="rinci"><summary>Rincian ${acts.reduce((s,a)=>s+(a.parts||[]).length,0)} part</summary>${breakdown([{interval:'',activities:acts}]).replace('<h4>Service  <span>','<h4>Total <span>')}</details>`:''}${e.note?`<div class="nt"><b>Catatan</b>${esc(e.note)}</div>`:''}${!e.note&&!acts.length?'<span class="mute">—</span>':''}${stamp(e)}</td><td class="r acts">${canRec(e)?`<button class="btn x" data-act="editpm" data-id="${esc(e.id)}">Edit</button><button class="btn x" data-act="delpm" data-id="${esc(e.id)}">Hapus</button>`:`<small class="mute" title="Diinput oleh ${esc(ownerTxt(e))}">🔒 ${esc(ROLES[(e.by||{}).role]||'Admin/CM')}</small>`}</td></tr>`;
 }
 const secH=(k,t,sub,open,cls='')=>`<button type="button" class="fold ${cls}" data-act="fold" data-f="${k}" aria-expanded="${open}"><span class="arw ${open?'on':''}" aria-hidden="true">▶</span><h3>${t}</h3>${!open&&sub?`<small class="mute">${sub}</small>`:''}</button>`;
 function partLife(u,st,plan){
