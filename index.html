@@ -304,7 +304,7 @@ let _uf={};try{_uf=JSON.parse(localStorage.getItem('vfm-uf')||'{}')||{}}catch(e)
 const S={plans:{},units:{},cparts:{},config:{},view:'jadwal',unit:null,plan:null,hz:_hz,open:new Set(),exp:new Set(),fo:new Set(['hm']),mode:'loading',ufCo:_uf.co||'',ufSite:_uf.site||'',fu:_fu,msg:{}};
 let db=null;const timers={},busy={},dirty=new Set();
 if(location.hash==='#daftar')S.authView='daftar';
-function route(){S.sideOpen=false;let hh='';try{hh=decodeURIComponent(location.hash.slice(1))}catch(e){}const m=/^(jadwal|unit|paket|transfer|users|log)(?:-(.+))?$/.exec(hh);if(!m)return;
+function route(){S.sideOpen=false;S.donemsg='';let hh='';try{hh=decodeURIComponent(location.hash.slice(1))}catch(e){}const m=/^(jadwal|unit|paket|transfer|users|log)(?:-(.+))?$/.exec(hh);if(!m)return;
   if(m[1]!==S.view){S.msg={};S.catMsg='';S.pmsg=''}S.view=m[1];
   if(m[1]==='unit'&&m[2]&&m[2]!==S.unit){S.unit=m[2];S.pinUnit=m[2];S.editHm=null;S.svcOpen=false;S.draft=null;S.msg={};S.editPm=null;S.edraft=null}
   if(m[1]==='paket'&&m[2])S.plan=m[2];}
@@ -728,7 +728,7 @@ function schedule(u,{maxDays=null,count=null,withOff=false}={}){
   const plan=effPlan(u,S.plans[u.planId]);if(!plan)return[];
   const st=unitStat(u);if(!st.last)return[];
   const b=baseOf(plan);if(!b)return[];
-  const sc=schStart(u,plan),pmh=(u.pmLog||[]).map(e=>+e.hm).filter(x=>x>=0);
+  const sc=schStart(u,plan),pmh=(u.pmLog||[]).filter(e=>!e.blId).map(e=>e.hmAuto&&e.slotH?+e.slotH:+e.hm).filter(x=>x>=0);
   let k,off=0;
   if(sc){const nw=pmh.filter(x=>x>(+sc.pmAt||0));k=nw.length?Math.max(0,Math.round((Math.max(...nw)-sc.hm)/b)+1):0;off=sc.iv-sc.hm}
   else k=pmh.length?Math.round(Math.max(...pmh)/b)+1:Math.floor(st.hm/b)+1;
@@ -737,7 +737,7 @@ function schedule(u,{maxDays=null,count=null,withOff=false}={}){
     const h=sc?sc.hm+k*b:k*b,L=levelsAt(plan,h+off);if(!L)continue;
     const date=new Date(+st.date+Math.round((h-st.hm)/st.rate)*DAY);
     const it={key:u.id+':'+h,unit:u,h,name:L.name,levels:L.levels,cost:costOf(L.levels),date,remain:h-st.hm,late:h<=st.hm,missed:0};
-    if(doneS.has(h)){if(withOff)out.push({...it,off:true,done:true});continue}
+    if(doneS.has(h))continue;
     if(offS.has(h)){if(withOff)out.push({...it,off:true});continue}
     if(it.late&&out.length&&out[out.length-1].late&&!out[out.length-1].off){it.missed=out[out.length-1].missed+1;out.pop()}
     out.push(it);
@@ -762,7 +762,7 @@ function backlogItems(u,all){
   if(blMig(u))persist('units',u.id);
   const out=[],t0=today();
   for(const b of (u.backlogs||[])){
-    if(b.done){if(all&&b.doneAt&&Date.now()-Date.parse(b.doneAt)<30*DAY){const bp=b.parts||[],pl=b.plan||{};out.push({key:'bl:'+u.id+':'+b.id,bl:true,eid:b.id,unit:u,h:null,name:'Backlog',desc:b.desc||'',from:b.from||('ditemukan '+(b.date?fd(pd(b.date)):'—')),levels:[{interval:'BL',activities:[{name:'Sparepart backlog',parts:bp}]}],cost:blCost(b),date:pl.date?pd(pl.date):null,off:true,done:true,late:false,missed:0})}continue}
+    if(b.done)continue;
     const pl=b.plan||{},on=!!(pl.on&&pl.date);if(!all&&!on)continue;
     const date=pl.date?pd(pl.date):null,bp=b.parts||[];
     out.push({key:'bl:'+u.id+':'+b.id,bl:true,eid:b.id,unit:u,h:null,name:'Backlog',desc:b.desc||'',from:b.from||('ditemukan '+(b.date?fd(pd(b.date)):'—')),levels:[{interval:'BL',activities:[{name:'Sparepart backlog',parts:bp}]}],cost:blCost(b),date,off:!on,late:on&&date<t0,missed:0});
@@ -785,7 +785,7 @@ function breakdown(ls){
 }
 function schedTable(items,showUnit,ck){
   if(!items.length)return'<p class="mute">Tidak ada Service pada periode ini.</p>';
-  return`<table class="stack"><thead><tr>${ck?'<th class="ckc">Status</th>':''}<th>Perkiraan tanggal</th>${showUnit?'<th>Unit</th>':''}<th>Service</th><th class="r">HM target</th><th class="r">Sisa jam</th><th class="r">Budget</th></tr></thead><tbody>${items.map(it=>{const on=S.open.has(it.key);return`<tr class="rw ${on?'on':''} ${it.off?'off':''}" data-act="tog" data-k="${esc(it.key)}" tabindex="0" aria-expanded="${on}">${ck?`<td class="ckc"><label class="ckl ${it.done?'dis':''}">${it.bl?`<input type="checkbox" data-bl="${esc(it.eid)}" data-u="${esc(it.unit.id)}" ${it.off||it.done?'':'checked'} ${it.done?'disabled':''} aria-label="Jadwalkan backlog">`:`<input type="checkbox" data-slot="${it.h}" data-u="${esc(it.unit.id)}" ${it.off||it.done?'':'checked'} ${it.done?'disabled':''} aria-label="Jadwalkan ${esc(it.name)} @ ${num(it.h)}">`}<span>Jadwalkan</span></label><label class="ckl"><input type="checkbox" data-done="${it.bl?'bl:'+esc(it.eid):it.h}" data-u="${esc(it.unit.id)}" ${it.done?'checked':''} aria-label="Task selesai"><span>Task selesai</span></label></td>`:''}<td>${it.bl&&ck?`<input type="date" class="bld" data-bldate="${esc(it.eid)}" data-u="${esc(it.unit.id)}" value="${it.date?iso(it.date):''}" ${it.done?'disabled':''} aria-label="Tanggal rencana backlog">`:`<b>${it.date?fd(it.date):'—'}</b>`}<br>${it.done?'<span class="pill ok">✓ Selesai</span>':it.off&&!it.bl?'<span class="pill">Take out</span>':pill(it)}</td>${showUnit?`<td><a class="ulnk" href="#unit-${esc(it.unit.id)}"><b>${esc(it.unit.code)}</b></a><small>${esc(it.unit.type)} · ${esc(it.unit.model)}</small>${it.unit.sn?`<small>S/N ${esc(it.unit.sn)}</small>`:''}</td>`:''}<td><span class="pm ${it.bl?'pbl':''}">${esc(it.name)}</span>${it.bl?`<small>${esc(it.desc||'Sparepart backlog')}</small><small>dari ${esc(it.from)}</small>`:''}${it.missed?`<small>${it.missed} slot Service sebelumnya terlewat</small>`:''}</td><td class="r">${it.bl?'—':num(it.h)}</td><td class="r">${it.bl?'—':it.late?'−'+num(-it.remain):num(it.remain)}</td><td class="r"><b>${it.off?'<s class="mute">'+rp(it.cost)+'</s>':rp(it.cost)}</b></td></tr>${on?`<tr class="det"><td colspan="${(showUnit?6:5)+(ck?1:0)}">${breakdown(it.levels)}</td></tr>`:''}`}).join('')}</tbody></table><p class="note">Klik baris untuk melihat segment, part, qty dan harga.${ck?' Hilangkan centang <b>Jadwalkan</b> untuk take out Service tertentu — tidak dijadwalkan dan tidak masuk budget. Centang <b>Task selesai</b> bila Service atau backlog sudah dikerjakan — keluar dari jadwal &amp; budget, dan centang Jadwalkan otomatis nonaktif. Backlog terbuka ikut tampil: centang dan pilih tanggal rencananya sendiri.':''}</p>`;
+  return`<table class="stack"><thead><tr>${ck?'<th class="ckc">Status</th>':''}<th>Perkiraan tanggal</th>${showUnit?'<th>Unit</th>':''}<th>Service</th><th class="r">HM target</th><th class="r">Sisa jam</th><th class="r">Budget</th></tr></thead><tbody>${items.map(it=>{const on=S.open.has(it.key);return`<tr class="rw ${on?'on':''} ${it.off?'off':''}" data-act="tog" data-k="${esc(it.key)}" tabindex="0" aria-expanded="${on}">${ck?`<td class="ckc"><label class="ckl ${it.done?'dis':''}">${it.bl?`<input type="checkbox" data-bl="${esc(it.eid)}" data-u="${esc(it.unit.id)}" ${it.off||it.done?'':'checked'} ${it.done?'disabled':''} aria-label="Jadwalkan backlog">`:`<input type="checkbox" data-slot="${it.h}" data-u="${esc(it.unit.id)}" ${it.off||it.done?'':'checked'} ${it.done?'disabled':''} aria-label="Jadwalkan ${esc(it.name)} @ ${num(it.h)}">`}<span>Jadwalkan</span></label><label class="ckl"><input type="checkbox" data-done="${it.bl?'bl:'+esc(it.eid):it.h}" data-u="${esc(it.unit.id)}" ${it.done?'checked':''} aria-label="Task selesai"><span>Task selesai</span></label></td>`:''}<td>${it.bl&&ck?`<input type="date" class="bld" data-bldate="${esc(it.eid)}" data-u="${esc(it.unit.id)}" value="${it.date?iso(it.date):''}" ${it.done?'disabled':''} aria-label="Tanggal rencana backlog">`:`<b>${it.date?fd(it.date):'—'}</b>`}<br>${it.done?'<span class="pill ok">✓ Selesai</span>':it.off&&!it.bl?'<span class="pill">Take out</span>':pill(it)}</td>${showUnit?`<td><a class="ulnk" href="#unit-${esc(it.unit.id)}"><b>${esc(it.unit.code)}</b></a><small>${esc(it.unit.type)} · ${esc(it.unit.model)}</small>${it.unit.sn?`<small>S/N ${esc(it.unit.sn)}</small>`:''}</td>`:''}<td><span class="pm ${it.bl?'pbl':''}">${esc(it.name)}</span>${it.bl?`<small>${esc(it.desc||'Sparepart backlog')}</small><small>dari ${esc(it.from)}</small>`:''}${it.missed?`<small>${it.missed} slot Service sebelumnya terlewat</small>`:''}</td><td class="r">${it.bl?'—':num(it.h)}</td><td class="r">${it.bl?'—':it.late?'−'+num(-it.remain):num(it.remain)}</td><td class="r"><b>${it.off?'<s class="mute">'+rp(it.cost)+'</s>':rp(it.cost)}</b></td></tr>${on?`<tr class="det"><td colspan="${(showUnit?6:5)+(ck?1:0)}">${breakdown(it.levels)}</td></tr>`:''}`}).join('')}</tbody></table><p class="note">Klik baris untuk melihat segment, part, qty dan harga.${ck?' Hilangkan centang <b>Jadwalkan</b> untuk take out Service tertentu — tidak dijadwalkan dan tidak masuk budget. Centang <b>Task selesai</b> bila Service atau backlog sudah dikerjakan — task langsung dipindah ke <b>Riwayat Service</b> (keluar dari jadwal &amp; budget). Untuk membatalkan, hapus catatannya di Riwayat Service. Backlog terbuka ikut tampil: centang dan pilih tanggal rencananya sendiri.':''}</p>`;
 }
 function renderHead(){
   const it=allItems(S.hz),late=it.filter(i=>i.late).length;
@@ -846,6 +846,21 @@ const pmList=(plan,id)=>`<datalist id="${id}">${[...((plan&&plan.levels)||[])].s
 const inp=(path,v,t,ph,al)=>`<input id="f-${path}" data-bind="${path}" ${path.endsWith('.pn')?'list="pncat" autocomplete="off"':''} ${t==='n'?'type="number" min="0" step="any" inputmode="decimal" data-t="n"':''} value="${esc(v)}" ${ph?`placeholder="${ph}"`:''} ${al?`aria-label="${al}"`:''}>`;
 const pCard=(XB,x,i,del)=>`<div class="pcard"><div class="pch"><b>Part ${i+1}</b><span class="mute">Subtotal <b>${rp((+x.qty||0)*(+x.price||0))}</b></span><button type="button" class="btn x" ${del} aria-label="Hapus part">✕ Hapus</button></div><div class="pcg"><label class="pcpn">Part number${inp(XB+'pn',x.pn,'','Ketik / pilih part number','Part number')}</label><label class="pcnm">Name${inp(XB+'name',x.name,'','Nama part','Name')}</label><label class="pcq">Qty${inp(XB+'qty',x.qty,'n','0','Qty')}</label><label class="pcu">Satuan${inp(XB+'unit',x.unit,'','pcs','Satuan')}</label><label class="pcpr">Harga satuan (Rp)${inp(XB+'price',x.price,'n','0','Harga satuan')}</label></div></div>`;
 const dCost=d=>(d.activities||[]).reduce((s,a)=>s+actCost(a),0);
+function actsFromLevels(levels){const acts=[];
+  for(const l of levels||[])for(const a of (l.activities||[])){
+    let t=acts.find(x=>x.name===a.name);if(!t){t={id:uid(),name:a.name,parts:[]};acts.push(t)}
+    for(const x of (a.parts||[])){const same=t.parts.find(y=>y.pn===x.pn&&y.name===x.name&&y.unit===x.unit&&+y.price===+x.price);if(same)same.qty=(+same.qty||0)+(+x.qty||0);else t.parts.push({id:uid(),pn:x.pn,name:x.name,qty:+x.qty||0,unit:x.unit,price:+x.price||0})}
+  }return acts}
+/* Task selesai di Jadwal → dicatat ke Riwayat Service */
+function slotLevels(u,h){const plan=effPlan(u,S.plans[u.planId]);if(!plan)return null;const sc=schStart(u,plan);return levelsAt(plan,+h+(sc?sc.iv-sc.hm:0))}
+function doneSlotRec(u,h,date){const L=slotLevels(u,h);if(!L)return null;const st=unitStat(u),acts=actsFromLevels(L.levels);
+  return{id:uid(),name:L.name,date:date||iso(today()),hm:st.hm,hmAuto:true,slotH:+h,activities:acts,cost:acts.reduce((s,a)=>s+actCost(a),0),note:`Ditandai Task selesai dari Jadwal Service berikutnya (target HM ${num(+h)}). HM diisi HM terakhir tercatat — klik Edit untuk menyesuaikan HM, part dan biaya aktual.`,by:byMe()}}
+function doneBlRec(u,b){const parts=structuredClone(b.parts||[]).map(x=>({...x,id:uid()}));
+  return{id:uid(),name:'Backlog',date:iso(today()),hm:unitStat(u).hm,hmAuto:true,blId:b.id,activities:parts.length?[{id:uid(),name:'Sparepart backlog',parts}]:[],cost:blCost(b),note:'Backlog selesai: '+(b.desc||''),by:byMe()}}
+function doneMig(u){let ch=false;
+  for(const h of (u.doneSlots||[]))if(!(u.pmLog||[]).some(e=>+e.slotH===+h)){const r=doneSlotRec(u,h);if(r){(u.pmLog||(u.pmLog=[])).push(r);ch=true}}
+  for(const b of (u.backlogs||[]))if(b.done&&b.doneAt&&!(u.pmLog||[]).some(e=>e.blId===b.id)){const r=doneBlRec(u,b);r.date=b.doneAt.slice(0,10);(u.pmLog||(u.pmLog=[])).push(r);ch=true}
+  return ch}
 function fromPlan(plan,name){
   const m=/^(?:pm|service)\s*(\d+)$/i.exec(name||'');if(!plan||!m)return[];const iv=+m[1];
   if(!(plan.levels||[]).some(l=>+l.interval===iv))return[];
@@ -912,7 +927,7 @@ function lifeSection(u,st,plan){
 }
 function syncHm(u){
   let ch=false;const by={},ow={};
-  for(const e of (u.pmLog||[]))if(e.date&&e.hm!==''&&+e.hm>=0&&+e.hm>(by[e.date]??-1)){by[e.date]=+e.hm;ow[e.date]=e.by}
+  for(const e of (u.pmLog||[]))if(!e.hmAuto&&e.date&&e.hm!==''&&+e.hm>=0&&+e.hm>(by[e.date]??-1)){by[e.date]=+e.hm;ow[e.date]=e.by}
   for(const [d,v] of Object.entries(by)){const x=(u.hmLog||(u.hmLog=[])).find(y=>y.date===d);if(!x){const r={id:uid(),date:d,hm:v};if(ow[d])r.by=ow[d];u.hmLog.push(r);ch=true}else if(+x.hm!==v){x.hm=v;ch=true}}
   return ch;
 }
@@ -952,11 +967,11 @@ function blSection(u){
   const card=b=>{const ed=canRec(b),pl=b.plan||{},pts=b.parts||[];return`<div class="blc ${b.done?'done':''}"><div class="blch"><span class="pill ${b.done?'':'s'}">${b.done?'Selesai':'Terbuka'}</span><small class="mute">Ditemukan ${b.date?fd(pd(b.date)):'—'}${b.from?' · dari '+esc(b.from):''}</small></div>
   <p class="bldesc">${esc(b.desc||'(tanpa uraian)')}</p>
   ${pts.length?`<ul class="blpl">${pts.map(x=>`<li><span>${x.pn?`<span class="pn">${esc(x.pn)}</span> `:''}${esc(x.name||'')} · ${num(+x.qty||0)} ${esc(x.unit||'')}</span><b>${rp((+x.qty||0)*(+x.price||0))}</b></li>`).join('')}<li><span>Total sparepart</span><b>${rp(blCost(b))}</b></li></ul>`:''}
-  <div class="blcf"><label class="chk"><input type="checkbox" id="f-${B}backlogs.${esc(b.id)}.done" data-bind="${B}backlogs.${esc(b.id)}.done" data-t="b" ${b.done?'checked':''} ${ed?'':'disabled'}> Selesai ditindaklanjuti</label>${!b.done?`<small class="mute">${pl.on&&pl.date?'Rencana '+fd(pd(pl.date)):'Belum dijadwalkan'}</small>`:''}</div>${ed?`<div class="blbt"><button type="button" class="btn x" data-act="bledit" data-b="${esc(b.id)}">Edit</button><button type="button" class="btn x" data-act="bldel" data-b="${esc(b.id)}">Hapus</button></div>`:''}${stamp(b)}</div>`};
+  <div class="blcf"><label class="chk"><input type="checkbox" data-done="bl:${esc(b.id)}" data-u="${esc(u.id)}" ${b.done?'checked':''} ${ed?'':'disabled'}> Selesai ditindaklanjuti</label>${!b.done?`<small class="mute">${pl.on&&pl.date?'Rencana '+fd(pd(pl.date)):'Belum dijadwalkan'}</small>`:''}</div>${ed?`<div class="blbt"><button type="button" class="btn x" data-act="bledit" data-b="${esc(b.id)}">Edit</button><button type="button" class="btn x" data-act="bldel" data-b="${esc(b.id)}">Hapus</button></div>`:''}${stamp(b)}</div>`};
   return`<div class="card"><div class="rh">${secH('bls','Backlog',sub,o,'in')}<button type="button" class="btn sm ${d&&!d.editId?'g':''}" data-act="${d&&!d.editId?'blcancel':'blnew'}">${d&&!d.editId?'Tutup form':'+ Tambahkan'}</button></div>${op.length&&!o?`<p class="pill s" style="margin-top:8px">${op.length} backlog terbuka</p>`:''}${form}${m.t?`<div class="msg ${m.e?'e':'okm'}">${esc(m.t)}</div>`:''}${o?`<div class="blist">${L.map(card).join('')||'<p class="mute">Belum ada backlog untuk unit ini.</p>'}</div>`:''}</div>`;
 }
 function unitDetail(u){
-  if(syncHm(u)|blMig(u))persist('units',u.id);
+  if(blMig(u)|doneMig(u)|syncHm(u))persist('units',u.id);
   const st=unitStat(u),plan=S.plans[u.planId],nx=schedule(u,{count:6}),n=nx[0],m=S.msg,id=esc(u.id),B='units.'+u.id+'.';
   const hl=st.log.slice().reverse();
   return`<div class="card"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><h2>${esc(u.code)}</h2>${auditBtn('units',u.id)}</div>${madeBy(u)}<p class="mute" style="margin:4px 0 0">${esc(u.type)} · ${esc(u.model)}${u.sn?' · S/N '+esc(u.sn):''}${u.site?' · Site '+esc(u.site):''} · Paket: ${plan?`<a class="btn sm plnk" href="#paket-${esc(plan.id)}" title="Buka detail paket">${esc(plan.name)} ↗</a>`:'<b style="color:var(--red)">belum dipilih</b>'}</p>
@@ -965,7 +980,7 @@ function unitDetail(u){
   <div><small class="mute">Service berikutnya</small><div class="n">${n?esc(n.name)+' @ '+num(n.h):'—'}</div>${n?`<small class="mute">${fd(n.date)}</small> ${pill(n)}`:''}</div>
   <div><small class="mute">Budget Service berikutnya</small><div class="n">${n?rp(n.cost):'—'}</div></div></div></div>
   <div class="card">${secH('hm','Input hourmeter',st.last?'HM terakhir '+num(st.hm)+' jam · '+fd(st.date):'',S.fo.has('hm'))}<div ${S.fo.has('hm')?'':'hidden'}><form data-form="hm" data-id="${id}"><div class="form" style="margin-top:12px"><label>Tanggal<input type="date" name="date" value="${iso(today())}" required></label><label>Hourmeter (jam)<input type="number" name="hm" step="0.1" min="0" inputmode="decimal" placeholder="${st.last?num(st.hm):'mis. 4.120'}" required></label><button class="btn">Simpan HM</button></div><div class="msg ${m.hmE?'e':''}">${esc(m.hm||'')}</div></form><details class="hmh" id="hmh" ${S.hmOpen?'open':''}><summary>Riwayat hourmeter (${hl.length} data)</summary><div class="scroll"><table><thead><tr><th>Tanggal</th><th class="r">HM</th><th class="r">+Jam</th><th></th></tr></thead><tbody>${hl.map((e,i)=>{const p=hl[i+1];if(S.editHm===e.id)return`<tr class="det"><td colspan="4"><form data-form="hmedit" data-id="${id}" data-hid="${esc(e.id)}" class="form" style="padding:8px 0"><label>Tanggal<input type="date" name="date" value="${esc(e.date)}" required></label><label>Hourmeter (jam)<input type="number" name="hm" step="0.1" min="0" inputmode="decimal" value="${esc(e.hm)}" required></label><div style="display:flex;gap:8px;flex-wrap:wrap;align-self:end"><button class="btn">Simpan</button><button type="button" class="btn g" data-act="hmcancel">Batal</button></div></form></td></tr>`;const sv=(u.pmLog||[]).filter(s=>s.date===e.date);return`<tr><td>${fd(pd(e.date))}${sv.length?`<small>dari Riwayat Service: ${sv.map(s=>esc(svc(s.name))).join(', ')}</small>`:''}${stamp(e)}</td><td class="r">${num(e.hm)}${p&&+e.hm<+p.hm?'<small style="color:var(--red)">HM mundur</small>':''}</td><td class="r">${p?(e.hm-p.hm>=0?'+':'')+num(e.hm-p.hm):'—'}</td><td class="r">${canRec(e)?`<button class="btn x" data-act="edithm" data-id="${esc(e.id)}">Edit</button><button class="btn x" data-act="delhm" data-id="${esc(e.id)}" aria-label="Hapus">Hapus</button>`:`<small class="mute" title="Diinput oleh ${esc(ownerTxt(e))}">🔒 ${esc(ROLES[(e.by||{}).role]||'Admin/CM')}</small>`}</td></tr>`}).join('')||'<tr><td colspan="4" class="mute">Belum ada data</td></tr>'}</tbody></table></div></details></div></div>
-  <div class="card">${secH('jad','Jadwal Service berikutnya',n?`Berikutnya: ${esc(n.name)} · ${fd(n.date)} · ${rp(n.cost)}`:'',S.fo.has('jad'))}${plan?'':'<p class="msg e">Pilih paket Service di bagian “Data unit” di bawah.</p>'}${S.fo.has('jad')?schCtl(u,plan,st)+(st.last?schedTable(backlogItems(u,true).concat(schedule(u,{count:6,withOff:true})).sort((a,b)=>(a.bl&&a.off?-Infinity:+a.date)-(b.bl&&b.off?-Infinity:+b.date)),false,true):'<p class="mute">Masukkan hourmeter pertama untuk memprediksi jadwal.</p>'):''}</div>
+  <div class="card">${secH('jad','Jadwal Service berikutnya',n?`Berikutnya: ${esc(n.name)} · ${fd(n.date)} · ${rp(n.cost)}`:'',S.fo.has('jad'))}${plan?'':'<p class="msg e">Pilih paket Service di bagian “Data unit” di bawah.</p>'}${S.donemsg?`<p class="msg okm">✓ ${esc(S.donemsg)}</p>`:''}${S.fo.has('jad')?schCtl(u,plan,st)+(st.last?schedTable(backlogItems(u,true).concat(schedule(u,{count:6,withOff:true})).sort((a,b)=>(a.bl&&a.off?-Infinity:+a.date)-(b.bl&&b.off?-Infinity:+b.date)),false,true):'<p class="mute">Masukkan hourmeter pertama untuk memprediksi jadwal.</p>'):''}</div>
   <div class="card"><div class="rh">${secH('riw','Riwayat Service',(u.pmLog||[]).length+' catatan',S.fo.has('riw'),'in')}<button type="button" class="btn sm ${S.svcOpen?'g':''}" data-act="tgsvc" aria-expanded="${!!S.svcOpen}">${S.svcOpen?'Tutup form':'+ Tambahkan'}</button></div>${pmList(plan,'pml-'+id)}${S.svcOpen?`<form class="addf" data-form="draft" data-id="${id}"><h4>Catat Service selesai</h4><p class="note" style="margin-bottom:12px">Pilih jenis Service, lalu tambahkan segment dan part yang benar-benar dikerjakan satu per satu. Tombol “Isi dari paket” bisa dipakai untuk menyalin isi paket bila diperlukan. Bisa juga untuk mencatat Service lama sejak awal alat dipakai.</p>${(getDraft(u,nx),draftEd('draft',u,plan))}</form>`:''}<div class="msg ${m.pmE?'e':''}">${esc(m.pm||'')}</div>${S.fo.has('riw')?`<div class="scroll"><table class="stack"><thead><tr><th>Tanggal</th><th>Service</th><th class="r">HM</th><th>Catatan</th><th></th></tr></thead><tbody>${[...(u.pmLog||[])].sort((a,b)=>(+b.hm||0)-(+a.hm||0)||(a.date<b.date?1:-1)).map(e=>pmRow(u,e,B,plan)).join('')||'<tr><td colspan="5" class="mute">Belum ada Service tercatat</td></tr>'}</tbody></table></div>`:''}</div>
   ${blSection(u)}
   ${lifeSection(u,st,plan)}
@@ -1433,9 +1448,15 @@ main.addEventListener('change',e=>{
     if(t.dataset.bl){pl.on=t.checked;if(t.checked&&!pl.date)pl.date=iso(new Date(+today()+7*DAY))}else{pl.date=t.value;pl.on=!!t.value}
     e.plan=pl;persist('units',u.id);render();return}
   if(t.dataset.done){const u=S.units[t.dataset.u];if(!u)return;const v=t.dataset.done;
-    if(v.startsWith('bl:')){const b=(u.backlogs||[]).find(x=>x.id===v.slice(3));if(!b)return;if(!canRec(b)){status('Backlog ini diinput oleh '+ownerTxt(b)+' — tidak bisa diubah.',1);render();return}b.done=t.checked;b.doneAt=t.checked?new Date().toISOString():undefined;b.ed={...byMe(),at:new Date().toISOString()}}
-    else{const hv=+v,s2=new Set((u.doneSlots||[]).map(Number));t.checked?s2.add(hv):s2.delete(hv);u.doneSlots=[...s2].sort((a,b)=>a-b)}
-    persist('units',u.id);render();return}
+    if(v.startsWith('bl:')){const b=(u.backlogs||[]).find(x=>x.id===v.slice(3));if(!b)return;if(!canRec(b)){status('Backlog ini diinput oleh '+ownerTxt(b)+' — tidak bisa diubah.',1);render();return}
+      b.done=t.checked;b.doneAt=t.checked?new Date().toISOString():undefined;b.ed={...byMe(),at:new Date().toISOString()};
+      if(t.checked){if(!(u.pmLog||[]).some(e=>e.blId===b.id))(u.pmLog||(u.pmLog=[])).push(doneBlRec(u,b))}else u.pmLog=(u.pmLog||[]).filter(e=>!(e.blId===b.id&&e.hmAuto));
+      S.donemsg=t.checked?'Backlog selesai — dicatat di Riwayat Service. Klik Edit di sana untuk menyesuaikan HM dan biaya aktual.':''}
+    else{const hv=+v,s2=new Set((u.doneSlots||[]).map(Number));
+      if(t.checked){const r=doneSlotRec(u,hv);if(!r)return;s2.add(hv);(u.pmLog||(u.pmLog=[])).push(r);S.donemsg=`${svc(r.name)} (target HM ${num(hv)}) selesai — dipindah ke Riwayat Service. Klik Edit di sana untuk menyesuaikan HM, part dan biaya aktual.`}
+      else{s2.delete(hv);u.pmLog=(u.pmLog||[]).filter(e=>!(+e.slotH===hv&&e.hmAuto))}
+      u.doneSlots=[...s2].sort((a,b)=>a-b)}
+    S.fo.add('riw');persist('units',u.id);render();return}
   if(t.dataset.slot){const u=S.units[t.dataset.u],hv=+t.dataset.slot,s=new Set((u.skipSlots||[]).map(Number));t.checked?s.delete(hv):s.add(hv);u.skipSlots=[...s].sort((a,b)=>a-b);persist('units',u.id);render();return}
   if(t.dataset.skip){const u=S.units[S.unit],iv=+t.dataset.skip,pl=S.plans[u.planId],sk=new Set((u.skip||[]).map(Number));if(t.checked)sk.delete(iv);else sk.add(iv);
     if((pl.levels||[]).every(l=>sk.has(+l.interval))){t.checked=true;S.msg={sch:'Minimal satu Service harus tetap dipakai.'};render();return}
@@ -1464,7 +1485,7 @@ main.addEventListener('submit',e=>{
     if(!d.date||(!desc&&!parts.length)){S.blmsg={t:'Isi tanggal dan uraian backlog (atau minimal satu sparepart).',e:1};render();return}
     const plan=d.plan?{on:true,date:d.plan}:{on:false,date:''};
     if(d.editId){const b=(u.backlogs||[]).find(x=>x.id===d.editId);if(!b||!canRec(b)){S.blmsg={t:'Backlog ini tidak bisa diubah oleh peran Anda.',e:1};render();return}
-      Object.assign(b,{date:d.date,desc,parts,done:!!d.done,plan:{...(b.plan||{}),...plan},ed:{...byMe(),at:new Date().toISOString()}});S.blmsg={t:'Backlog diperbarui.'}}
+      const was=b.done;Object.assign(b,{date:d.date,desc,parts,done:!!d.done,plan:{...(b.plan||{}),...plan},ed:{...byMe(),at:new Date().toISOString()}});if(b.done&&!was){b.doneAt=new Date().toISOString();if(!(u.pmLog||[]).some(e=>e.blId===b.id))(u.pmLog||(u.pmLog=[])).push(doneBlRec(u,b))}else if(!b.done&&was){delete b.doneAt;u.pmLog=(u.pmLog||[]).filter(e=>!(e.blId===b.id&&e.hmAuto))}S.blmsg={t:'Backlog diperbarui.'}}
     else{(u.backlogs||(u.backlogs=[])).push({id:uid(),date:d.date,desc,parts,done:false,plan,by:byMe()});S.blmsg={t:'Backlog dicatat'+(d.plan?' dan dijadwalkan '+fd(pd(d.plan)):'')+'.'}}
     persist('units',u.id);S.bldraft=null;S.fo.add('bls');render();return}
   e.preventDefault();
@@ -1500,7 +1521,7 @@ main.addEventListener('submit',e=>{
     else if(!can('editAll')&&hx&&+hx.hm!==hm2&&!canRec(hx)){S.msg={pm:`HM pada ${fd(pd(date2))} sudah tercatat ${num(hx.hm)} jam oleh ${ownerTxt(hx)}. Gunakan HM yang sama atau tanggal lain.`,pmE:1}}
     else{
       const acts=structuredClone(d.activities||[]),rec={name,date:date2,hm:hm2,activities:acts,cost:dCost(d),note:String(d.note||'').trim()};
-      if(key==='edraft'){const e2=(u.pmLog||[]).find(x=>x.id===d.editId);if(e2){const od=e2.date;Object.assign(e2,rec,{ed:{...byMe(),at:new Date().toISOString()}});delete e2.slot;if(od!==e2.date&&!(u.pmLog||[]).some(x=>x.date===od)){const hx=(u.hmLog||[]).find(x=>x.date===od);if(hx&&+hx.hm===+rec.hm)u.hmLog=u.hmLog.filter(x=>x!==hx)}syncHm(u);persist('units',u.id)}S.editPm=null;S.edraft=null;S.msg={pm:`Riwayat ${name} diperbarui.`}}
+      if(key==='edraft'){const e2=(u.pmLog||[]).find(x=>x.id===d.editId);if(e2){const od=e2.date;Object.assign(e2,rec,{ed:{...byMe(),at:new Date().toISOString()}});if(e2.hmAuto){delete e2.hmAuto}delete e2.slot;if(od!==e2.date&&!(u.pmLog||[]).some(x=>x.date===od)){const hx=(u.hmLog||[]).find(x=>x.date===od);if(hx&&+hx.hm===+rec.hm)u.hmLog=u.hmLog.filter(x=>x!==hx)}syncHm(u);persist('units',u.id)}S.editPm=null;S.edraft=null;S.msg={pm:`Riwayat ${name} diperbarui.`}}
       else{(u.pmLog||(u.pmLog=[])).push({id:uid(),...rec,by:byMe()});
         syncHm(u);
         persist('units',u.id);S.draft=null;S.svcOpen=false;S.msg={pm:`${name} @ ${num(hm2)} jam dicatat selesai — biaya ${rp(rec.cost)}.`}}
@@ -1584,7 +1605,7 @@ const A={
   ddelact:b=>{if(!arm(b))return 0;const d=S[b.dataset.d];d.activities=d.activities.filter(a=>a.id!==b.dataset.a)},
   daddpart:b=>{const a=S[b.dataset.d].activities.find(x=>x.id===b.dataset.a);a.parts.push({id:uid(),pn:'',name:'',qty:1,unit:'pcs',price:0})},
   ddelpart:b=>{const a=S[b.dataset.d].activities.find(x=>x.id===b.dataset.a);a.parts=a.parts.filter(x=>x.id!==b.dataset.p)},
-  delpm:b=>{const u=S.units[S.unit];if(!canRec((u.pmLog||[]).find(x=>x.id===b.dataset.id)))return;if(!arm(b))return 0;u.pmLog=u.pmLog.filter(x=>x.id!==b.dataset.id);persist('units',u.id)},
+  delpm:b=>{const u=S.units[S.unit];if(!canRec((u.pmLog||[]).find(x=>x.id===b.dataset.id)))return;if(!arm(b))return 0;{const e=u.pmLog.find(x=>x.id===b.dataset.id);if(e&&e.slotH!=null)u.doneSlots=(u.doneSlots||[]).filter(h=>+h!==+e.slotH);if(e&&e.blId){const bl=(u.backlogs||[]).find(x=>x.id===e.blId);if(bl){bl.done=false;delete bl.doneAt}}}u.pmLog=u.pmLog.filter(x=>x.id!==b.dataset.id);persist('units',u.id)},
   newplan:()=>{const p={by:byMe(),createdAt:new Date().toISOString(),id:uid(),companyId:globEd()?'':ownCo(),name:'Paket Service baru',cumulative:true,levels:[{id:uid(),interval:250,activities:[]}]};S.plans[p.id]=p;S.plan=p.id;S.view='paket';persist('plans',p.id)},
   selplan:b=>{S.plan=b.dataset.id},
   dupplan:()=>{const src=curPlan();if(!src)return;const p=structuredClone(src);p.id=uid();p.by=byMe();p.createdAt=new Date().toISOString();if(!globEd()||p.companyId&&!hasCo(p.companyId))p.companyId=(p.companyId&&hasCo(p.companyId)?p.companyId:ownCo());p.name+=' (salinan)';S.plans[p.id]=p;S.plan=p.id;persist('plans',p.id)},
