@@ -206,6 +206,8 @@ pre,.scroll{overflow-x:auto}
 .ckl.dis{opacity:.45;cursor:not-allowed}.ckl.dis input{cursor:not-allowed}
 span.pill.ok{background:#e5f4ea;color:#1d6b3a;border-color:#b7dfc4}
 tr.rw.off .ckc{opacity:1}
+
+@media(max-width:600px){.stack td details.rinci>:not(summary){margin-inline-start:-8em;width:calc(100% + 8em);box-sizing:border-box}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
