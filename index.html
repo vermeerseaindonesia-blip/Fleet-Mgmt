@@ -519,7 +519,7 @@ function sbUsersView(){
 }
 /* ---- Log Perubahan (khusus Admin, mode online) ---- */
 const LG_T={units:'Unit',plans:'Paket Service',cparts:'Part tambahan',companies:'Perusahaan',profiles:'Pengguna',invites:'Undangan',settings:'Pengaturan'};
-const LG_L={noteD:'Catatan Dealer',noteC:'Catatan Customer',sysNote:'Keterangan',createdAt:'Dibuat',backlogs:'Backlog',desc:'Uraian',done:'Selesai',plan:'Rencana',from:'Dari',companies:'Akses perusahaan',all_co:'Akses semua perusahaan',code:'Kode unit',model:'Model',sn:'Serial No',type:'Jenis',companyId:'Perusahaan',company_id:'Perusahaan',site:'Site',sites:'Site',planId:'Paket Service',rate:'Jam/hari manual',cumulative:'Kumulatif',name:'Nama',username:'Nama pengguna',email:'Email',role:'Peran',active:'Aktif',hm:'HM',date:'Tanggal',qty:'Qty',price:'Harga',unit:'Satuan',pn:'Part number',note:'Catatan',backlog:'Backlog',blDone:'Backlog selesai',interval:'Interval',cost:'Biaya',sch:'Mulai jadwal',skipSlots:'Slot tidak dijadwalkan',blPlan:'Rencana backlog',on:'Dijadwalkan',iv:'Service',value:'Nilai',p:'Harga',n:'Nama',u:'Satuan'};
+const LG_L={doneSlots:'Task selesai (HM)',slotH:'Target HM',hmAuto:'HM otomatis',blId:'Dari backlog',noteD:'Catatan Dealer',noteC:'Catatan Customer',sysNote:'Keterangan',createdAt:'Dibuat',backlogs:'Backlog',desc:'Uraian',done:'Selesai',plan:'Rencana',from:'Dari',companies:'Akses perusahaan',all_co:'Akses semua perusahaan',code:'Kode unit',model:'Model',sn:'Serial No',type:'Jenis',companyId:'Perusahaan',company_id:'Perusahaan',site:'Site',sites:'Site',planId:'Paket Service',rate:'Jam/hari manual',cumulative:'Kumulatif',name:'Nama',username:'Nama pengguna',email:'Email',role:'Peran',active:'Aktif',hm:'HM',date:'Tanggal',qty:'Qty',price:'Harga',unit:'Satuan',pn:'Part number',note:'Catatan',backlog:'Backlog',blDone:'Backlog selesai',interval:'Interval',cost:'Biaya',sch:'Mulai jadwal',skipSlots:'Slot tidak dijadwalkan',blPlan:'Rencana backlog',on:'Dijadwalkan',iv:'Service',value:'Nilai',p:'Harga',n:'Nama',u:'Satuan'};
 const LG_SKIP=new Set(['id','by','ed','co','slot','pins','created_at','updated_at','updated_by']);
 function lgVal(k,v){
   if(v===undefined||v===null||v==='')return'(kosong)';
@@ -739,7 +739,7 @@ function schedule(u,{maxDays=null,count=null,withOff=false}={}){
   let k,off=0;
   if(sc){const nw=pmh.filter(x=>x>(+sc.pmAt||0));k=nw.length?Math.max(0,Math.round((Math.max(...nw)-sc.hm)/b)+1):0;off=sc.iv-sc.hm}
   else k=pmh.length?Math.round(Math.max(...pmh)/b)+1:Math.floor(st.hm/b)+1;
-  const out=[],t0=today(),offS=new Set((u.skipSlots||[]).map(Number)),doneS=new Set((u.doneSlots||[]).map(Number));
+  const out=[],t0=today(),offS=new Set((u.skipSlots||[]).map(Number)),doneS=new Set((u.pmLog||[]).filter(e=>e.slotH!=null).map(e=>+e.slotH));
   for(let i=0;i<(maxDays?20000:500);i++,k++){
     const h=sc?sc.hm+k*b:k*b,L=levelsAt(plan,h+off);if(!L)continue;
     const date=new Date(+st.date+Math.round((h-st.hm)/st.rate)*DAY);
@@ -988,7 +988,7 @@ function blSection(u){
   return`<div class="card"><div class="rh">${secH('bls','Backlog',sub,o,'in')}<button type="button" class="btn sm ${d&&!d.editId?'g':''}" data-act="${d&&!d.editId?'blcancel':'blnew'}">${d&&!d.editId?'Tutup form':'+ Tambahkan'}</button></div>${op.length&&!o?`<p class="pill s" style="margin-top:8px">${op.length} backlog terbuka</p>`:''}${form}${m.t?`<div class="msg ${m.e?'e':'okm'}">${esc(m.t)}</div>`:''}${o?`<div class="blist">${L.map(card).join('')||'<p class="mute">Belum ada backlog untuk unit ini.</p>'}</div>`:''}</div>`;
 }
 function unitDetail(u){
-  if(blMig(u)|notesMig(u)|doneMig(u)|syncHm(u))persist('units',u.id);
+  if(blMig(u)|notesMig(u)|syncHm(u))persist('units',u.id);
   const st=unitStat(u),plan=S.plans[u.planId],nx=schedule(u,{count:6}),n=nx[0],m=S.msg,id=esc(u.id),B='units.'+u.id+'.';
   const hl=st.log.slice().reverse();
   return`<div class="card"><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between"><h2>${esc(u.code)}</h2>${auditBtn('units',u.id)}</div>${madeBy(u)}<p class="mute" style="margin:4px 0 0">${esc(u.type)} · ${esc(u.model)}${u.sn?' · S/N '+esc(u.sn):''}${u.site?' · Site '+esc(u.site):''} · Paket: ${plan?`<a class="btn sm plnk" href="#paket-${esc(plan.id)}" title="Buka detail paket">${esc(plan.name)} ↗</a>`:'<b style="color:var(--red)">belum dipilih</b>'}</p>
@@ -1469,10 +1469,10 @@ main.addEventListener('change',e=>{
       b.done=t.checked;b.doneAt=t.checked?new Date().toISOString():undefined;b.ed={...byMe(),at:new Date().toISOString()};
       if(t.checked){if(!(u.pmLog||[]).some(e=>e.blId===b.id))(u.pmLog||(u.pmLog=[])).push(doneBlRec(u,b))}else u.pmLog=(u.pmLog||[]).filter(e=>!(e.blId===b.id&&e.hmAuto));
       S.donemsg=t.checked?'Backlog selesai — dicatat di Riwayat Service. Klik Edit di sana untuk menyesuaikan HM dan biaya aktual.':''}
-    else{const hv=+v,s2=new Set((u.doneSlots||[]).map(Number));
-      if(t.checked){const r=doneSlotRec(u,hv);if(!r)return;s2.add(hv);(u.pmLog||(u.pmLog=[])).push(r);S.donemsg=`${svc(r.name)} (target HM ${num(hv)}) selesai — dipindah ke Riwayat Service. Klik Edit di sana untuk menyesuaikan HM, part dan biaya aktual.`}
-      else{s2.delete(hv);u.pmLog=(u.pmLog||[]).filter(e=>!(+e.slotH===hv&&e.hmAuto))}
-      u.doneSlots=[...s2].sort((a,b)=>a-b)}
+    else{const hv=+v;
+      if(t.checked){const r=doneSlotRec(u,hv);if(!r)return;if(!(u.pmLog||[]).some(e=>+e.slotH===hv))(u.pmLog||(u.pmLog=[])).push(r);S.donemsg=`${svc(r.name)} (target HM ${num(hv)}) selesai — dipindah ke Riwayat Service. Klik Edit di sana untuk menyesuaikan HM, part dan biaya aktual.`}
+      else{u.pmLog=(u.pmLog||[]).filter(e=>!(+e.slotH===hv&&e.hmAuto))}
+      delete u.doneSlots}
     S.fo.add('riw');persist('units',u.id);render();return}
   if(t.dataset.slot){const u=S.units[t.dataset.u],hv=+t.dataset.slot,s=new Set((u.skipSlots||[]).map(Number));t.checked?s.delete(hv):s.add(hv);u.skipSlots=[...s].sort((a,b)=>a-b);persist('units',u.id);render();return}
   if(t.dataset.skip){const u=S.units[S.unit],iv=+t.dataset.skip,pl=S.plans[u.planId],sk=new Set((u.skip||[]).map(Number));if(t.checked)sk.delete(iv);else sk.add(iv);
@@ -1627,7 +1627,7 @@ const A={
   ddelact:b=>{if(!arm(b))return 0;const d=S[b.dataset.d];d.activities=d.activities.filter(a=>a.id!==b.dataset.a)},
   daddpart:b=>{const a=S[b.dataset.d].activities.find(x=>x.id===b.dataset.a);a.parts.push({id:uid(),pn:'',name:'',qty:1,unit:'pcs',price:0})},
   ddelpart:b=>{const a=S[b.dataset.d].activities.find(x=>x.id===b.dataset.a);a.parts=a.parts.filter(x=>x.id!==b.dataset.p)},
-  delpm:b=>{const u=S.units[S.unit];if(!canRec((u.pmLog||[]).find(x=>x.id===b.dataset.id)))return;if(!arm(b))return 0;{const e=u.pmLog.find(x=>x.id===b.dataset.id);if(e&&e.slotH!=null)u.doneSlots=(u.doneSlots||[]).filter(h=>+h!==+e.slotH);if(e&&e.blId){const bl=(u.backlogs||[]).find(x=>x.id===e.blId);if(bl){bl.done=false;delete bl.doneAt}}}u.pmLog=u.pmLog.filter(x=>x.id!==b.dataset.id);persist('units',u.id)},
+  delpm:b=>{const u=S.units[S.unit];if(!canRec((u.pmLog||[]).find(x=>x.id===b.dataset.id)))return;if(!arm(b))return 0;{const e=u.pmLog.find(x=>x.id===b.dataset.id);if(e&&e.blId){const bl=(u.backlogs||[]).find(x=>x.id===e.blId);if(bl){bl.done=false;delete bl.doneAt}}}u.pmLog=u.pmLog.filter(x=>x.id!==b.dataset.id);persist('units',u.id)},
   newplan:()=>{const p={by:byMe(),createdAt:new Date().toISOString(),id:uid(),companyId:globEd()?'':ownCo(),name:'Paket Service baru',cumulative:true,levels:[{id:uid(),interval:250,activities:[]}]};S.plans[p.id]=p;S.plan=p.id;S.view='paket';persist('plans',p.id)},
   selplan:b=>{S.plan=b.dataset.id},
   dupplan:()=>{const src=curPlan();if(!src)return;const p=structuredClone(src);p.id=uid();p.by=byMe();p.createdAt=new Date().toISOString();if(!globEd()||p.companyId&&!hasCo(p.companyId))p.companyId=(p.companyId&&hasCo(p.companyId)?p.companyId:ownCo());p.name+=' (salinan)';S.plans[p.id]=p;S.plan=p.id;persist('plans',p.id)},
