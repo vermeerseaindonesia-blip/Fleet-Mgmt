@@ -253,7 +253,7 @@ tr.rw:hover .rbtn{border-color:#9aa3ae;background:var(--soft)}
 
 .rbtn .rtx{display:none}.rbtn small{display:none}
 .rx{width:1%}
-@media(max-width:600px){.rbtn .rtx{display:inline}.rbtn .rts{display:none}.rbtn small{display:inline}}
+@media(max-width:600px){.stack td.rx{width:auto!important;white-space:normal}.rbtn .rtx{display:inline!important}.rbtn .rts{display:none!important}.rbtn small{display:inline!important;margin:0}.stack td.rx .rbtn{flex-wrap:wrap;gap:4px 8px;white-space:normal}}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
