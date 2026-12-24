@@ -417,7 +417,7 @@ function loadSbLib(){return window.supabase&&window.supabase.createClient?Promis
 const sbRedirect=()=>appUrl()||(location.origin+location.pathname);
 async function sbAll(t,cols='*'){const out=[];for(let i=0;;i+=1000){const {data,error}=await sb.from(t).select(cols).range(i,i+999);if(error)throw error;out.push(...data);if(data.length<1000)break}return out}
 const sbMapUnit=r=>({...(r.data||{}),id:r.id,companyId:r.company_id||''});
-const sbMapPlan=r=>({...(r.data||{}),id:r.id,companyId:r.company_id||''});
+const sbMapPlan=r=>({...(r.data||{}),id:r.id,companyId:r.company_id||'',mine:!!(r.updated_by&&SESS&&r.updated_by===SESS.uid)});
 const sbMapCp=r=>({...(r.data||{}),id:r.id,co:r.company_id||''});
 const sbMapCo=r=>({id:r.id,name:r.name,sites:Array.isArray(r.sites)?r.sites:[],pins:{}});
 const sbCos=p=>p.role==='admin'?[]:(Array.isArray(p.companies)&&p.companies.length?p.companies:(p.company_id?[p.company_id]:[]));
@@ -478,7 +478,7 @@ async function sbFlush(k){
   try{
     if(kind==='config')await sbSyncCfg();
     else{const obj=S[kind][id],t={units:'units',plans:'plans',cparts:'cparts'}[kind];if(!t)throw new Error('Jenis data tidak dikenal');
-      if(obj){const data=JSON.parse(JSON.stringify(obj)),cid=(kind==='cparts'?obj.co:obj.companyId)||null;const {error}=await sb.from(t).upsert({id,company_id:cid&&comps().some(c=>c.id===cid)?cid:null,data,updated_at:new Date().toISOString()});if(error)throw error}
+      if(obj){const data=JSON.parse(JSON.stringify(obj));delete data.mine;const cid=(kind==='cparts'?obj.co:obj.companyId)||null;const {error}=await sb.from(t).upsert({id,company_id:cid&&comps().some(c=>c.id===cid)?cid:null,data,updated_at:new Date().toISOString()});if(error)throw error}
       else{const {error}=await sb.from(t).delete().eq('id',id);if(error)throw error}}
     status('Tersimpan · tersinkron');
   }catch(e){status('Gagal menyimpan: '+sbErr(e),1)}
@@ -581,7 +581,7 @@ function sbUsersView(){
 /* ---- Log Perubahan (khusus Admin, mode online) ---- */
 const LG_T={units:'Unit',plans:'Paket Service',cparts:'Part tambahan',companies:'Perusahaan',profiles:'Pengguna',invites:'Undangan',settings:'Pengaturan'};
 const LG_L={doneSlots:'Task selesai (HM)',slotH:'Target HM',hmAuto:'HM otomatis',blId:'Dari backlog',noteD:'Catatan Dealer',noteC:'Catatan Customer',sysNote:'Keterangan',createdAt:'Dibuat',backlogs:'Backlog',desc:'Uraian',done:'Selesai',plan:'Rencana',from:'Dari',companies:'Akses perusahaan',all_co:'Akses semua perusahaan',code:'Kode unit',model:'Model',sn:'Serial No',type:'Jenis',companyId:'Perusahaan',company_id:'Perusahaan',site:'Site',sites:'Site',planId:'Paket Service',rate:'Jam/hari manual',cumulative:'Kumulatif',name:'Nama',username:'Nama pengguna',email:'Email',role:'Peran',active:'Aktif',hm:'HM',date:'Tanggal',qty:'Qty',price:'Harga',unit:'Satuan',pn:'Part number',note:'Catatan',backlog:'Backlog',blDone:'Backlog selesai',interval:'Interval',cost:'Biaya',sch:'Mulai jadwal',skipSlots:'Slot tidak dijadwalkan',blPlan:'Rencana backlog',on:'Dijadwalkan',iv:'Service',value:'Nilai',p:'Harga',n:'Nama',u:'Satuan'};
-const LG_SKIP=new Set(['id','by','ed','co','slot','pins','created_at','updated_at','updated_by']);
+const LG_SKIP=new Set(['id','by','ed','co','mine','slot','pins','created_at','updated_at','updated_by']);
 function lgVal(k,v){
   if(v===undefined||v===null||v==='')return'(kosong)';
   if(typeof v==='boolean')return v?'Ya':'Tidak';
@@ -762,7 +762,7 @@ const myCo=()=>{if(!SESS||allCo())return'';const l=myCos(),f=S.ufCo;return f&&l.
 const comps=()=>((S.config.users||{}).companies||[]);
 const coName=id=>(comps().find(c=>c.id===id)||{}).name||'';
 const visU=u=>!SESS||allCo()||(!!u&&hasCo(u.companyId));
-const visP=p=>!SESS||role()==='admin'||(!!p&&(role()==='co'&&!allCo()?Object.values(S.units).some(u=>visU(u)&&u.planId===p.id):(allCo()||!p.companyId||hasCo(p.companyId))));
+const visP=p=>!SESS||role()==='admin'||allCo()||(!!p&&((role()==='ds'&&!!p.companyId&&hasCo(p.companyId))||(role()==='cm'&&!!p.companyId&&hasCo(p.companyId)&&(p.mine||(p.by&&p.by.uid===SESS.uid)))||Object.values(S.units).some(u=>visU(u)&&u.planId===p.id)));
 const canEditPlan=p=>can('planEdit')&&!!p&&(p.companyId?hasCo(p.companyId):globEd());
 const units=()=>Object.values(S.units).filter(visU).sort((a,b)=>String(a.code).localeCompare(String(b.code),'id',{numeric:true}));
 const plans=()=>Object.values(S.plans).filter(visP).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
