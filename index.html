@@ -370,6 +370,7 @@ const PERM={admin:{log:1,cph:1,transfer:1,unitEdit:1,planEdit:1,planIO:1,editAll
 let SESS=null;try{SESS=JSON.parse(localStorage.getItem('vfm-sess')||'null');if(SESS&&!(Date.now()-(+SESS.ts||0)<12*3600e3))SESS=null}catch(e){}
 const role=()=>SESS&&SESS.role,can=p=>!!(PERM[role()]||{})[p],byMe=()=>({role:role()||'',name:(SESS&&SESS.name)||'',uid:(SESS&&SESS.uid)||''});
 const canRec=r=>can('editAll')||!!(r&&r.by&&r.by.role==='co');
+const canPm=r=>!!r&&(can('editAll')||role()==='co');
 const whoTxt=b=>b&&(b.name||b.role)?`${b.name||''}${b.role?' ('+(ROLES[b.role]||b.role)+')':''}`.trim():'';
 const stamp=e=>{const a=whoTxt(e&&e.by),c=e&&e.ed?whoTxt(e.ed):'';return a||c?`<small class="stamp">${a?'Diinput: '+esc(a):''}${c?`${a?' · ':''}Diubah: ${esc(c)}${e.ed.at?' · '+lgFmtAt(e.ed.at):''}`:''}</small>`:''};
 const ownerTxt=r=>r&&r.by&&r.by.role?`${ROLES[r.by.role]||r.by.role}${r.by.name?' · '+r.by.name:''}`:'Admin / Customer Manager';
@@ -1010,7 +1011,7 @@ function draftEd(key,u,plan){
 function pmRow(u,e,B,plan){
   if(S.editPm===e.id&&S.edraft)return`<tr class="det"><td colspan="5"><form data-form="edraft" data-id="${esc(u.id)}" style="padding:8px 0">${draftEd('edraft',u,plan)}</form></td></tr>`;
   const acts=e.activities||[];
-  return`<tr><td>${fd(pd(e.date))}</td><td><span class="pm">${esc(svc(e.name))}</span>${e.cost?`<small>${rp(e.cost)}</small>`:''}</td><td class="r">${num(e.hm)}</td><td class="full">${acts.length?`<details class="rinci"><summary>Rincian ${acts.reduce((s,a)=>s+(a.parts||[]).length,0)} part</summary>${breakdown([{interval:'',activities:acts}]).replace('<h4>Service  <span>','<h4>Total <span>')}</details>`:''}${noteView('pm',u,e)}${stamp(e)}</td><td class="r acts">${canRec(e)?`<button class="btn x" data-act="editpm" data-id="${esc(e.id)}">Edit</button><button class="btn x" data-act="delpm" data-id="${esc(e.id)}">Hapus</button>`:`<small class="mute" title="Diinput oleh ${esc(ownerTxt(e))}">🔒 ${esc(ROLES[(e.by||{}).role]||'Admin/CM')}</small>`}</td></tr>`;
+  return`<tr><td>${fd(pd(e.date))}</td><td><span class="pm">${esc(svc(e.name))}</span>${e.cost?`<small>${rp(e.cost)}</small>`:''}</td><td class="r">${num(e.hm)}</td><td class="full">${acts.length?`<details class="rinci"><summary>Rincian ${acts.reduce((s,a)=>s+(a.parts||[]).length,0)} part</summary>${breakdown([{interval:'',activities:acts}]).replace('<h4>Service  <span>','<h4>Total <span>')}</details>`:''}${noteView('pm',u,e)}${stamp(e)}</td><td class="r acts">${canPm(e)?`<button class="btn x" data-act="editpm" data-id="${esc(e.id)}">Edit</button><button class="btn x" data-act="delpm" data-id="${esc(e.id)}">Hapus</button>`:`<small class="mute" title="Diinput oleh ${esc(ownerTxt(e))}">🔒 ${esc(ROLES[(e.by||{}).role]||'Admin/CM')}</small>`}</td></tr>`;
 }
 const secH=(k,t,sub,open,cls='')=>`<button type="button" class="fold ${cls}" data-act="fold" data-f="${k}" aria-expanded="${open}"><span class="arw ${open?'on':''}" aria-hidden="true">▶</span><h3>${t}</h3>${!open&&sub?`<small class="mute">${sub}</small>`:''}</button>`;
 function partLife(u,st,plan){
@@ -1581,7 +1582,7 @@ main.addEventListener('change',e=>{
   if(t.dataset.pick){const d=S[t.dataset.pick];if(!d)return;if(t.value==='__other'){d.other=true;if(/^Service \d+$/.test(normPm(d.name)))d.name=''}else if(t.value){d.other=false;const u=S.units[d.unit],pl=u&&S.plans[u.planId];d.name='Service '+t.value}if(ptr)pendRender=true;else render();return}
   const p=t.dataset.bind;if(!p)return;
   {const mm=/^units\.([^.]+)\.(code|type|model|sn|planId|rate|companyId|site)$/.exec(p),mp=/^units\.([^.]+)\.(?:pmLog|backlogs)\.([^.]+)\./.exec(p);
-   if((mm&&(!can('unitEdit')||(mm[2]==='planId'&&t.value&&S.plans[t.value]&&!S.plans[t.value].companyId&&!globEd())||(mm[2]==='companyId'&&(!multiCo()||!(t.value?hasCo(t.value):allCo())))||!visU(S.units[mm[1]])))||(/^plans\./.test(p)&&(!canEditPlan(S.plans[p.split('.')[1]])||(/\.companyId$/.test(p)&&!(t.value?hasCo(t.value):globEd()))))||(mp&&!canRec([...((S.units[mp[1]]||{}).pmLog||[]),...((S.units[mp[1]]||{}).backlogs||[])].find(x=>x.id===mp[2])))){status('Peran Anda tidak memiliki akses untuk mengubah data ini',1);render();return}}
+   if((mm&&(!can('unitEdit')||(mm[2]==='planId'&&t.value&&S.plans[t.value]&&!S.plans[t.value].companyId&&!globEd())||(mm[2]==='companyId'&&(!multiCo()||!(t.value?hasCo(t.value):allCo())))||!visU(S.units[mm[1]])))||(/^plans\./.test(p)&&(!canEditPlan(S.plans[p.split('.')[1]])||(/\.companyId$/.test(p)&&!(t.value?hasCo(t.value):globEd()))))||(mp&&(()=>{const uu=S.units[mp[1]]||{},pe=(uu.pmLog||[]).find(x=>x.id===mp[2]);return pe?!canPm(pe):!canRec((uu.backlogs||[]).find(x=>x.id===mp[2]))})())){status('Peran Anda tidak memiliki akses untuk mengubah data ini',1);render();return}}
   let v=t.dataset.t==='b'?t.checked:t.dataset.t==='n'?(t.value===''?0:+t.value):t.value;
   if(p.endsWith('.interval')){v=Math.round(v);if(!(v>0)){render();return}}
   setPath(p,v);if(p.endsWith('.planId'))S.draft=null;
@@ -1635,8 +1636,8 @@ main.addEventListener('submit',e=>{
     const name=normPm(d.name),date2=d.date,hm2=+d.hm;
     const hx=(u.hmLog||[]).find(x=>x.date===date2),ed=key==='edraft'?(u.pmLog||[]).find(x=>x.id===d.editId):null;
     if(!name||!date2||d.hm===''||!(hm2>=0)){S.msg={pm:'Isi jenis Service, tanggal dan HM aktual.',pmE:1}}
-    else if(ed&&!canRec(ed)){S.msg={pm:'Catatan ini diinput oleh '+ownerTxt(ed)+' — tidak bisa diubah.',pmE:1}}
-    else if(!can('editAll')&&hx&&+hx.hm!==hm2&&!canRec(hx)){S.msg={pm:`HM pada ${fd(pd(date2))} sudah tercatat ${num(hx.hm)} jam oleh ${ownerTxt(hx)}. Gunakan HM yang sama atau tanggal lain.`,pmE:1}}
+    else if(ed&&!canPm(ed)){S.msg={pm:'Catatan ini diinput oleh '+ownerTxt(ed)+' — tidak bisa diubah.',pmE:1}}
+    else if(!can('editAll')&&key!=='edraft'&&hx&&+hx.hm!==hm2&&!canRec(hx)){S.msg={pm:`HM pada ${fd(pd(date2))} sudah tercatat ${num(hx.hm)} jam oleh ${ownerTxt(hx)}. Gunakan HM yang sama atau tanggal lain.`,pmE:1}}
     else{
       const acts=structuredClone(d.activities||[]),rec={name,date:date2,hm:hm2,activities:acts,cost:dCost(d)};if(canND())rec.noteD=String(d.noteD||'').trim();if(canNC())rec.noteC=String(d.noteC||'').trim();
       if(key==='edraft'){const e2=(u.pmLog||[]).find(x=>x.id===d.editId);if(e2){const od=e2.date;Object.assign(e2,rec,{ed:{...byMe(),at:new Date().toISOString()}});if(e2.hmAuto){delete e2.hmAuto}delete e2.slot;if(od!==e2.date&&!(u.pmLog||[]).some(x=>x.date===od)){const hx=(u.hmLog||[]).find(x=>x.date===od);if(hx&&+hx.hm===+rec.hm)u.hmLog=u.hmLog.filter(x=>x!==hx)}syncHm(u);persist('units',u.id)}S.editPm=null;S.edraft=null;S.msg={pm:`Riwayat ${name} diperbarui.`}}
@@ -1674,7 +1675,7 @@ const A={
   selunit:b=>{S.unit=b.dataset.id;S.editHm=null;S.svcOpen=false;S.draft=null;S.msg={};S.editPm=null;S.edraft=null},
   delunit:b=>{if(!arm(b))return 0;delete S.units[S.unit];persist('units',S.unit);S.unit=null},
   delhm:b=>{const u=S.units[S.unit],x=(u.hmLog||[]).find(y=>y.id===b.dataset.id);if(!canRec(x)){S.msg={hm:'Data ini diinput oleh '+ownerTxt(x)+' — tidak bisa dihapus oleh Customer Operation.',hmE:1};return}sv=x&&(u.pmLog||[]).filter(e=>e.date===x.date);if(sv&&sv.length){S.msg={hm:`HM ${fd(pd(x.date))} tersambung dengan Riwayat Service (${sv.map(e=>svc(e.name)).join(', ')}). Ubah lewat Edit, atau hapus catatan Service-nya dulu.`,hmE:1};return}if(!arm(b))return 0;u.hmLog=u.hmLog.filter(y=>y.id!==b.dataset.id);persist('units',u.id)},
-  editpm:b=>{const u=S.units[S.unit],e=(u.pmLog||[]).find(x=>x.id===b.dataset.id);if(!e||!canRec(e))return;S.editPm=e.id;S.edraft={unit:u.id,editId:e.id,name:svc(e.name),date:e.date,hm:e.hm,noteD:e.noteD||'',noteC:e.noteC||'',activities:e.activities?structuredClone(e.activities):[]}},
+  editpm:b=>{const u=S.units[S.unit],e=(u.pmLog||[]).find(x=>x.id===b.dataset.id);if(!e||!canPm(e))return;S.editPm=e.id;S.edraft={unit:u.id,editId:e.id,name:svc(e.name),date:e.date,hm:e.hm,noteD:e.noteD||'',noteC:e.noteC||'',activities:e.activities?structuredClone(e.activities):[]}},
   canceledit:()=>{S.editPm=null;S.edraft=null},
   impsave:b=>{impSave(b.dataset.m);return 0},
   impcancel:()=>{S.imp=null},
@@ -1726,7 +1727,7 @@ const A={
   ddelact:b=>{if(!arm(b))return 0;const d=S[b.dataset.d];d.activities=d.activities.filter(a=>a.id!==b.dataset.a)},
   daddpart:b=>{const a=S[b.dataset.d].activities.find(x=>x.id===b.dataset.a);a.parts.push({id:uid(),pn:'',name:'',qty:1,unit:'pcs',price:0})},
   ddelpart:b=>{const a=S[b.dataset.d].activities.find(x=>x.id===b.dataset.a);a.parts=a.parts.filter(x=>x.id!==b.dataset.p)},
-  delpm:b=>{const u=S.units[S.unit];if(!canRec((u.pmLog||[]).find(x=>x.id===b.dataset.id)))return;if(!arm(b))return 0;{const e=u.pmLog.find(x=>x.id===b.dataset.id);if(e&&e.blId){const bl=(u.backlogs||[]).find(x=>x.id===e.blId);if(bl){bl.done=false;delete bl.doneAt}}}u.pmLog=u.pmLog.filter(x=>x.id!==b.dataset.id);persist('units',u.id)},
+  delpm:b=>{const u=S.units[S.unit];if(!canPm((u.pmLog||[]).find(x=>x.id===b.dataset.id)))return;if(!arm(b))return 0;{const e=u.pmLog.find(x=>x.id===b.dataset.id);if(e&&e.blId){const bl=(u.backlogs||[]).find(x=>x.id===e.blId);if(bl){bl.done=false;delete bl.doneAt}}}u.pmLog=u.pmLog.filter(x=>x.id!==b.dataset.id);persist('units',u.id)},
   newplan:()=>{const p={by:byMe(),createdAt:new Date().toISOString(),id:uid(),companyId:globEd()?'':ownCo(),name:'Paket Service baru',cumulative:true,levels:[{id:uid(),interval:250,activities:[]}]};S.plans[p.id]=p;S.plan=p.id;S.view='paket';persist('plans',p.id)},
   selplan:b=>{S.plan=b.dataset.id},
   dupplan:()=>{const src=curPlan();if(!src)return;const p=structuredClone(src);p.id=uid();p.by=byMe();p.createdAt=new Date().toISOString();if(!globEd()||p.companyId&&!hasCo(p.companyId))p.companyId=(p.companyId&&hasCo(p.companyId)?p.companyId:ownCo());p.name+=' (salinan)';S.plans[p.id]=p;S.plan=p.id;persist('plans',p.id)},
